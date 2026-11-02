@@ -817,7 +817,7 @@ private struct SidebarPanel: View {
                 .padding(.horizontal, Theme.Spacing.lg)
                 .padding(.bottom, Theme.Spacing.lg)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .background(ScrollBarHider())
 
             accountFooter

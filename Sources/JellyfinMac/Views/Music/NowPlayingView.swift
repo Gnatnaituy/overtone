@@ -177,7 +177,7 @@ struct NowPlayingView: View {
                 .padding(.top, topInset)
                 .padding(.bottom, bottomInset)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -523,7 +523,7 @@ struct NowPlayingView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) { queueRowList }
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 .background(ScrollBarHider())
             }
         }
@@ -599,7 +599,7 @@ struct NowPlayingView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) { queueRowList }
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 .background(ScrollBarHider())
                 .frame(height: min(max(height * 0.42, 140), 300))
             }

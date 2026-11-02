@@ -72,7 +72,7 @@ struct SettingsView: View {
                 .frame(maxWidth: Theme.Size.settingsFormWidth, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .center)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .background(ScrollBarHider())
         }
         // 风格切换必须重建内容：纸墨下圆角 14→4、玻璃材质→实底纸面、行间多出 hairline，

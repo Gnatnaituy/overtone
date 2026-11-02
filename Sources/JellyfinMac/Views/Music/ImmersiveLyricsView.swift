@@ -245,7 +245,7 @@ private struct ImmersiveLyricsPane: View {
                 .padding(.vertical, Theme.Spacing.huge)
                 .frame(maxWidth: .infinity)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .frame(maxWidth: lyricsMaxWidth)
             .frame(maxWidth: .infinity)
             .onAppear {

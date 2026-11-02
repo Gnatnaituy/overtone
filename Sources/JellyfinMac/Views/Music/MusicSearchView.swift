@@ -69,7 +69,7 @@ struct MusicSearchView: View {
                     content
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .background(ScrollBarHider())
             // 滚动体不参与内容列宽度协商：内容再宽也不把顶栏顶出窗口右缘（§7.2 规则 3）
             .pageBodyWidthClamp()
@@ -208,7 +208,7 @@ struct MusicSearchView: View {
                 // 给 44pt 命中区留出边界，避免被滚动容器裁掉
                 .padding(.vertical, Theme.Spacing.sm)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
 
             PlainIconButton(systemName: "xmark", label: "清空搜索历史") {
                 historyRaw = ""
@@ -266,7 +266,7 @@ struct MusicSearchView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
             } else {
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: sizeClass.gridMin, maximum: sizeClass.gridMax),

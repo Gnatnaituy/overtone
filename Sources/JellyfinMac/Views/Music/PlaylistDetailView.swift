@@ -65,7 +65,7 @@ struct PlaylistDetailView: View {
                 .frame(maxWidth: sizeClass.contentMaxWidth ?? .infinity, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .background(ScrollBarHider())
             // 滚动体不参与内容列宽度协商：头部再宽也不把面包屑顶出窗口右缘
             .pageBodyWidthClamp()

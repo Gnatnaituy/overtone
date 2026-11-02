@@ -73,7 +73,7 @@ struct StatsView: View {
                     content
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .background(ScrollBarHider())
             // 滚动体不参与内容列宽度协商：内容再宽也不把顶栏顶出窗口右缘（§7.2 规则 3）
             .pageBodyWidthClamp()

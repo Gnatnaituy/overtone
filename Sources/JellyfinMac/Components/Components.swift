@@ -76,8 +76,14 @@ extension View {
 // MARK: - 隐藏滚动条
 
 /// 隐藏所在 ScrollView 的垂直滚动条（NSScrollView 层）：
-/// SwiftUI 的 .scrollIndicators(.hidden) 在部分 macOS 版本上不生效，
+/// SwiftUI 的 `.scrollIndicators(.hidden)` 在部分 macOS 版本上不生效，
 /// 传统样式滚动条仍会渲染并叠加到相邻的拖拽分割条上
+///
+/// 2026-11-02（macOS 27）：`.hidden` 对**嵌套** ScrollView 会被整体忽略 —— 页面竖向滚动体里
+/// 套横向卡组时，两个轴向的滚动条都会画出来（`hasVerticalScroller/hasHorizontalScroller`
+/// 保持 true，鼠标侧「显示滚动条」偏好为传统样式时即常驻）。因为所有滚动体都已改用
+/// `.scrollIndicators(.never)`（与 `.hidden` 同属 `ScrollIndicatorVisibility`，嵌套场景实测生效，
+/// 语义也更贴设计），本组件降级为旧系统兜底。
 struct ScrollBarHider: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { ScrollBarHidingView() }
     func updateNSView(_ nsView: NSView, context: Context) {}
