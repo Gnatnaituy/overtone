@@ -7,7 +7,7 @@ import Foundation
 //   §4 播放、§5 写接口、§6 字段表、§7 与 Jellyfin 的差异
 // - `/tmp/fnresearch/XDORG-N1_FnMusic/lib/app/services/feiniu/*.dart`（[dart] 完整业务实现）
 // - `/tmp/fnresearch/seasonyuu_FnMusic/api.md`（api.md：41 项实测通过的协议清单）
-// - `Sources/JellyfinMac/Backend/Jellyfin/JellyfinBackend.swift`（结构与错误处理风格的对齐对象）
+// - `Sources/overtone/Backend/Jellyfin/JellyfinBackend.swift`（结构与错误处理风格的对齐对象）
 //
 // 设计要点（与 Jellyfin 后端的最大不同）：
 // 1. **凭据在 Cookie 里**，而且可能是**逐请求签名**（`authx`）→ 传输层注入放在

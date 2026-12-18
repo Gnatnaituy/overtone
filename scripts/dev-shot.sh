@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -x "$APP/Contents/MacOS/JellyfinMac" ] || { echo "✗ 找不到可执行文件：$APP" >&2; exit 3; }
+[ -x "$APP/Contents/MacOS/overtone" ] || { echo "✗ 找不到可执行文件：$APP" >&2; exit 3; }
 
 # 启动参数域覆盖（不落盘）。
 # ⚠️ `settings.visualStyle` 存的是 `VisualStyle.rawValue`（`glass` / `paper`），
@@ -75,7 +75,7 @@ SWIFT
     swiftc -O /tmp/ot-winlist.swift -o /tmp/ot-winlist 2>/dev/null || { echo "✗ 窗口枚举工具编译失败" >&2; exit 4; }
 fi
 
-BIN="$APP/Contents/MacOS/JellyfinMac"
+BIN="$APP/Contents/MacOS/overtone"
 # 起新实例前，先收掉上一轮由本脚本启动的同路径实例（不动 /Applications 里的那个）
 pkill -f "^$BIN" 2>/dev/null || true
 sleep 1

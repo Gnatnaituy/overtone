@@ -53,7 +53,7 @@
 
 | 关心点 | 源码事实 | 结论 |
 |---|---|---|
-| 能不能填非 8096 端口 | 登录页有「高级选项」：协议 `http/https`、端口输入框（占位文案「8096（留空用默认）」）、客户端名；地址由 `composedServer` 用 `协议 + 主机 + 端口` 拼装（`Sources/JellyfinMac/Views/LoginView.swift:17`、`:406`、`:443`、`:473`） | **8097/8096/任意端口都能连**，不需要改代码 |
+| 能不能填非 8096 端口 | 登录页有「高级选项」：协议 `http/https`、端口输入框（占位文案「8096（留空用默认）」）、客户端名；地址由 `composedServer` 用 `协议 + 主机 + 端口` 拼装（`Sources/overtone/Views/LoginView.swift:17`、`:406`、`:443`、`:473`） | **8097/8096/任意端口都能连**，不需要改代码 |
 | 地址带不带 scheme | 主机里已含 `://` 时以输入为准，否则用协议下拉框拼（`LoginView.swift:473-486`） | `http://192.168.1.10:8097` 或只填 `192.168.1.10` + 端口 `8097` 都行 |
 | Jellyfin 12 兼容 | `APIClient.swift:74-85` 注释与实现：Jellyfin 12 起只认标准 `Authorization` 头 | 打包产物最新为 **12.4**（`jellyfin/v12.4-r1`），**版本对得上**；官方应用中心版版本未核实 |
 | 请求面有多小 | 全项目用到 19 条 Jellyfin 路径（`/Users/AuthenticateByName`、`/Users/{id}/Items`、`/Audio/{id}/stream`、`/Playlists`、`/Sessions/Playing*` 等），`APIClient` 只有 15 个函数、239 行 | 通用实现，不依赖任何非标扩展 |
@@ -288,8 +288,8 @@ Jellyfin 的音乐能力是「通」的，但和飞牛音乐不是一套数据�
 - Navidrome 自述 Subsonic 兼容 — https://www.navidrome.org/docs/overview/
 
 **Overtone 源码（本仓库，V 级）**
-- 登录页协议/端口/客户端名 — `Sources/JellyfinMac/Views/LoginView.swift:17`、`:406-446`、`:473-486`
+- 登录页协议/端口/客户端名 — `Sources/overtone/Views/LoginView.swift:17`、`:406-446`、`:473-486`
 - 地址拼接 — 同上 `:473`
-- Jellyfin 12 `Authorization` 头适配 — `Sources/JellyfinMac/Networking/APIClient.swift:74-85`
-- 请求面（19 条路径）— `grep -rhoE '"/[A-Za-z][^"]*"' Sources/JellyfinMac/`
+- Jellyfin 12 `Authorization` 头适配 — `Sources/overtone/Networking/APIClient.swift:74-85`
+- 请求面（19 条路径）— `grep -rhoE '"/[A-Za-z][^"]*"' Sources/overtone/`
 - 后端耦合与多后端工作量 — `docs/research/overtone-backend-coupling.md`

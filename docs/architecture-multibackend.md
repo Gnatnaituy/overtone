@@ -42,17 +42,17 @@
 
 | 层 | 文件 | 职责 |
 |---|---|---|
-| 领域模型 | [`Models/Domain/MediaModels.swift`](../Sources/JellyfinMac/Models/Domain/MediaModels.swift) | `MediaItem` / `MediaKind` / `ArtworkRef` / `MediaUserData` / `Paged` / `MusicLibrary` / `BackendUser` / `LyricLine` / `RemotePlaylist` |
-| 后端协议 | [`Backend/MusicBackend.swift`](../Sources/JellyfinMac/Backend/MusicBackend.swift) | `MusicBackend` 协议 + `BackendCapabilities` + `PlayableSource` + `RequestAuthorization` + `PlaybackEvent`；不支持的能力用协议扩展默认抛 `.unsupported` |
-| 注册与会话 | [`Backend/BackendRegistry.swift`](../Sources/JellyfinMac/Backend/BackendRegistry.swift) | 活动后端、后端工厂、`SessionPersistence`（UserDefaults 键 `backend.<kind>.*`、钥匙串账号 `<kind>\|<username>`、旧版单后端凭据迁移） |
-| 传输层 | [`Networking/HTTPClient.swift`](../Sources/JellyfinMac/Networking/HTTPClient.swift) | URL 组装 / 逐请求凭据注入 / 独立 Cookie 存储 / JSON 解码策略 / 错误映射 |
-| 封面 | [`Networking/ArtworkResolver.swift`](../Sources/JellyfinMac/Networking/ArtworkResolver.swift) | `ArtworkRef → URL`（由活动后端解析），UI 不拼 URL |
-| Jellyfin 适配 | [`Backend/Jellyfin/`](../Sources/JellyfinMac/Backend/Jellyfin/) | wire DTO + 10 类端点 + `MediaBrowser` 授权头 + PascalCase 解码 |
-| 飞牛适配 | [`Backend/Feiniu/`](../Sources/JellyfinMac/Backend/Feiniu/) | `authx` 签名、地址规范化、`{code,msg,data}` 信封、宽容 JSON、LRC 歌词、转码/HLS、27 个端点 |
+| 领域模型 | [`Models/Domain/MediaModels.swift`](../Sources/overtone/Models/Domain/MediaModels.swift) | `MediaItem` / `MediaKind` / `ArtworkRef` / `MediaUserData` / `Paged` / `MusicLibrary` / `BackendUser` / `LyricLine` / `RemotePlaylist` |
+| 后端协议 | [`Backend/MusicBackend.swift`](../Sources/overtone/Backend/MusicBackend.swift) | `MusicBackend` 协议 + `BackendCapabilities` + `PlayableSource` + `RequestAuthorization` + `PlaybackEvent`；不支持的能力用协议扩展默认抛 `.unsupported` |
+| 注册与会话 | [`Backend/BackendRegistry.swift`](../Sources/overtone/Backend/BackendRegistry.swift) | 活动后端、后端工厂、`SessionPersistence`（UserDefaults 键 `backend.<kind>.*`、钥匙串账号 `<kind>\|<username>`、旧版单后端凭据迁移） |
+| 传输层 | [`Networking/HTTPClient.swift`](../Sources/overtone/Networking/HTTPClient.swift) | URL 组装 / 逐请求凭据注入 / 独立 Cookie 存储 / JSON 解码策略 / 错误映射 |
+| 封面 | [`Networking/ArtworkResolver.swift`](../Sources/overtone/Networking/ArtworkResolver.swift) | `ArtworkRef → URL`（由活动后端解析），UI 不拼 URL |
+| Jellyfin 适配 | [`Backend/Jellyfin/`](../Sources/overtone/Backend/Jellyfin/) | wire DTO + 10 类端点 + `MediaBrowser` 授权头 + PascalCase 解码 |
+| 飞牛适配 | [`Backend/Feiniu/`](../Sources/overtone/Backend/Feiniu/) | `authx` 签名、地址规范化、`{code,msg,data}` 信封、宽容 JSON、LRC 歌词、转码/HLS、27 个端点 |
 | 状态层 | `State/AppState.swift`、`State/MusicDataStore.swift` | 会话编排（登录/恢复/切后端/登出）、曲库加载与派生数据、收藏、搜索、歌词 |
-| 本地兜底 | [`State/Local/LocalLibraryState.swift`](../Sources/JellyfinMac/State/Local/LocalLibraryState.swift) | 进度/统计/收藏的本地持久化 + `merge` 合并规则 |
-| 播放 | `Player/MusicPlayerModel.swift`、[`Player/MediaResourceLoader.swift`](../Sources/JellyfinMac/Player/MediaResourceLoader.swift) | `PlayableSource` → `AVURLAsset`；动态凭据走 `AVAssetResourceLoaderDelegate` 逐请求重签 |
-| 自检 | [`Diagnostics/SelfTest.swift`](../Sources/JellyfinMac/Diagnostics/SelfTest.swift) | 51 项纯函数断言（authx / 地址 / 时长 / 歌词 / 合并规则），`./scripts/dev-test.sh` |
+| 本地兜底 | [`State/Local/LocalLibraryState.swift`](../Sources/overtone/State/Local/LocalLibraryState.swift) | 进度/统计/收藏的本地持久化 + `merge` 合并规则 |
+| 播放 | `Player/MusicPlayerModel.swift`、[`Player/MediaResourceLoader.swift`](../Sources/overtone/Player/MediaResourceLoader.swift) | `PlayableSource` → `AVURLAsset`；动态凭据走 `AVAssetResourceLoaderDelegate` 逐请求重签 |
+| 自检 | [`Diagnostics/SelfTest.swift`](../Sources/overtone/Diagnostics/SelfTest.swift) | 51 项纯函数断言（authx / 地址 / 时长 / 歌词 / 合并规则），`./scripts/dev-test.sh` |
 
 ## 3. 关键约定
 
@@ -124,7 +124,7 @@ struct PlayableSource {
 
 - **收藏**：服务端支持收藏则以服务端为准；不支持（飞牛专辑）则取本地（2 参版本取并集，防服务端恒 false 吃掉本地收藏）；
 - **播放次数 / 最近播放 / 续播位置**：一律本地优先（飞牛没有这些数据）；
-- 写盘：`Application Support/JellyfinMac/local-state/<backend>-<sha256(账号键)>.json`，
+- 写盘：`Application Support/overtone/local-state/<backend>-<sha256(账号键)>.json`，
   debounce 合并；退出登录与退出应用时 `flushNow()` / `flushNowBlocking()` 兜底。
 
 ### 3.4 凭据作用域
@@ -188,7 +188,7 @@ struct PlayableSource {
 - **自签证书**：只对**私网主机**放行（`SelfSignedHostDelegate.isPrivateHost`），relay 与公网仍走系统校验。
 - **失效重定位**：会话里存 `fnID`，`validateSession` 失败时自动重新定位一次再校验（中继地址会变）。
 
-验证：`swift run JellyfinMac --fn-resolve <FN ID>` 会打印定位结果、逐个候选探测、最终基址。
+验证：`swift run overtone --fn-resolve <FN ID>` 会打印定位结果、逐个候选探测、最终基址。
 本机（2026-10-29，FN ID `ravooo`）实测：内网 IPv4、公网 IPv6、relay 三路可达，公网 IPv4 未做端口映射。
 
 ## 7. 现状与已知缺口

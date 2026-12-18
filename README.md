@@ -62,12 +62,12 @@ open build/Overtone.app
 ./scripts/dev-typecheck.sh   # 只是编译（多人并行改代码时用：内部有目录锁）
 ```
 
-`swift run JellyfinMac --selftest` 也能直接跑同一组断言（失败返回非 0）。
+`swift run overtone --selftest` 也能直接跑同一组断言（失败返回非 0）。
 
 飞牛音乐侧还可以从命令行验证 FN Connect 解析（不需要界面、不需要账号）：
 
 ```bash
-swift run JellyfinMac --fn-resolve ravooo   # 打印定位到的候选地址 + 逐个探测结果 + 最终基址
+swift run overtone --fn-resolve ravooo   # 打印定位到的候选地址 + 逐个探测结果 + 最终基址
 ```
 
 首次使用：选服务器类型 → 填地址（Jellyfin 如 `http://192.168.1.10:8096`，可省略 `http://`；飞牛填 NAS 地址，如 `192.168.1.10:5666`，后端会自动补 `/music`）、用户名与密码，点「连接服务器」；
@@ -91,7 +91,7 @@ swift run JellyfinMac --fn-resolve ravooo   # 打印定位到的候选地址 + �
 ```
 [侧栏 240 / 图标栏 64] | [内容区顶栏 64] [滚动区] [迷你播放条 68]
 
-Sources/JellyfinMac/
+Sources/overtone/
 ├── JellyfinApp.swift        # 入口、AppDelegate、RootView、设置窗口
 ├── Theme.swift              # 设计令牌（颜色/字体/间距/圆角/阴影/动效）+ 五档断点
 ├── Models/Domain/           # 领域模型（MediaItem / ArtworkRef / MediaUserData / Paged）
@@ -109,7 +109,7 @@ Sources/JellyfinMac/
 
 分层与「加第三个后端要动哪些文件」见 [多后端架构](docs/architecture-multibackend.md)。
 
-设计令牌全部收敛在 `Sources/JellyfinMac/Theme.swift`，页面里不出现硬编码色值与圆角；字号统一走
+设计令牌全部收敛在 `Sources/overtone/Theme.swift`，页面里不出现硬编码色值与圆角；字号统一走
 `.textStyle(_:)`，随系统文本大小缩放。令牌分三套「视觉风格」同时构造、切换只换引用
 （`VisualStyle.glass` / `.paper` / `.prism`，页面侧一律写 `Theme.isPaper ? 纸墨 : 原玻璃代码`，
 棱镜复用玻璃的视图结构、只换令牌与材质），所以三套皮肤共享同一份视图与断点，玻璃模式的取值与 v3
@@ -141,7 +141,7 @@ Sources/JellyfinMac/
 - [视觉风格 v6「棱镜 Prism」](docs/ui-design/Prism.md)：Primuse / Apple Music 式白卡 + 紫调强调 + 大圆角，令牌与接入规则
 - [构建笔记](docs/build-notes.md)：外观为什么取决于 SDK 版本、没有 Xcode 时的宏插件兜底、自动打包
 - [应用图标](docs/app-icon.md)：主图规范与换图标流程
-- [命名与内部标识](docs/naming.md)：产品名与 target / Bundle ID / 数据目录的解耦
+- [命名与内部标识](docs/naming.md)：target / 可执行文件 / 数据目录已统一为 `overtone`，Bundle ID 保留历史值
 
 ## 许可
 

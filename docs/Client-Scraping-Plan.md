@@ -182,7 +182,7 @@
 
 ### 5.2 刮削功能需要的持久化
 
-新建 `~/Library/Application Support/JellyfinMac/scraping/`（沿用 `PlaylistStore` 的 JSON 原子写模式，`PlaylistStore.swift:261-266`）：
+新建 `~/Library/Application Support/overtone/scraping/`（沿用 `PlaylistStore` 的 JSON 原子写模式，`PlaylistStore.swift:261-266`）：
 
 ```
 scraping/

@@ -41,7 +41,7 @@ final class PlaylistStore: ObservableObject {
     /// 而原实现把它放在计算属性里，每次 `save()` / `load()` 都要查两遍。
     private let fileURL: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("JellyfinMac", isDirectory: true)
+            .appendingPathComponent("overtone", isDirectory: true)
         return dir.appendingPathComponent("playlists.json")
     }()
 

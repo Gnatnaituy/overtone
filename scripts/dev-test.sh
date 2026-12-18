@@ -56,9 +56,9 @@ else
     MACRO_FLAGS=(-Xswiftc -load-plugin-executable -Xswiftc "${SHIM_BIN}/SwiftUIMacros#SwiftUIMacros")
 fi
 
-# CLT 没有 XCTest，所以断言内建在可执行文件里（Sources/JellyfinMac/Diagnostics/SelfTest.swift）：
+# CLT 没有 XCTest，所以断言内建在可执行文件里（Sources/overtone/Diagnostics/SelfTest.swift）：
 # 构建并运行 `--selftest`，失败返回非 0。
 swift build --disable-sandbox ${MACRO_FLAGS[@]+"${MACRO_FLAGS[@]}"} >/dev/null || {
     echo "✗ 构建失败，先修编译错误" >&2; exit 5; }
 BIN="$(swift build --disable-sandbox ${MACRO_FLAGS[@]+"${MACRO_FLAGS[@]}"} --show-bin-path)"
-"$BIN/JellyfinMac" --selftest "$@"
+"$BIN/overtone" --selftest "$@"

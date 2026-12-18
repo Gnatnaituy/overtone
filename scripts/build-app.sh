@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 产品名（.app 名字 + 访达/启动台显示名）。内部可执行文件名仍是 Swift target 名 JellyfinMac，
-# 两者解耦 —— 改产品名不动 bundle ID，所以钥匙串登录态与本地播放列表都不受影响。
+# 产品名（.app 名字 + 访达/启动台显示名）。内部可执行文件名是 Swift target 名 overtone（小写）；
+# bundle ID 仍保留历史值 com.jellyfin.mac-client，钥匙串登录态不受影响。
 APP_NAME="Overtone"
 APP_DIR="build/$APP_NAME.app"
 
@@ -41,7 +41,7 @@ echo "▶ 组装 $APP_NAME.app..."
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 # 可执行文件名必须与 Swift target 名一致（见 Package.swift），与产品显示名无关
-cp .build/release/JellyfinMac "$APP_DIR/Contents/MacOS/JellyfinMac"
+cp .build/release/overtone "$APP_DIR/Contents/MacOS/overtone"
 
 # 图标（失败不阻塞）
 if [ -f "build/AppIcon.icns" ]; then
@@ -58,7 +58,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>com.jellyfin.mac-client</string>
     <key>CFBundleVersion</key><string>1.0.0</string>
     <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleExecutable</key><string>JellyfinMac</string>
+    <key>CFBundleExecutable</key><string>overtone</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>NSHighResolutionCapable</key><true/>

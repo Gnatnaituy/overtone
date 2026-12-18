@@ -224,7 +224,7 @@ private enum LocalLibraryPersistence {
     /// 2 = 跨后端共享（按内容身份记录）。1 = 旧版（按后端 + 条目 id）。
     static let schemaVersion = 2
 
-    /// `Application Support/JellyfinMac/local-state/`
+    /// `Application Support/overtone/local-state/`
     ///
     /// 只解析一次：`FileManager.urls(for:in:)` 每次都会走系统目录查询，
     /// 而每个账号作用域都要用它拼路径（与 `PlaylistStore.fileURL` 同样的理由）。
@@ -234,7 +234,7 @@ private enum LocalLibraryPersistence {
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support", isDirectory: true)
         return base
-            .appendingPathComponent("JellyfinMac", isDirectory: true)
+            .appendingPathComponent("overtone", isDirectory: true)
             .appendingPathComponent("local-state", isDirectory: true)
     }()
 
@@ -330,7 +330,7 @@ private enum LocalLibraryPersistence {
 /// - 落盘 debounce 300ms：播放进度每 0.5s 变一次，逐次写盘是持续的磁盘写放大；
 /// - 写盘期间的连续变更不会丢：dirty 集合只增不减，drain 循环会再扫一遍（见 `drainDirtyScopes`）。
 ///
-/// 持久化位置：`Application Support/JellyfinMac/local-state/<backend>-<hash16>.json`（每账号一个文件）。
+/// 持久化位置：`Application Support/overtone/local-state/<backend>-<hash16>.json`（每账号一个文件）。
 @MainActor
 final class LocalLibraryState {
     static let shared = LocalLibraryState()

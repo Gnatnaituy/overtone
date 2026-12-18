@@ -13,8 +13,8 @@
 
 | 文件 | 职责 | 关键约束 |
 |---|---|---|
-| `Sources/JellyfinMac/State/Local/LocalLibraryState.swift` | 按「后端 + 账号」持久化服务端没有的用户数据（收藏 / 播放次数 / 最近播放 / 续播位置） | `@MainActor` 门面；JSON 落 `Application Support/JellyfinMac/local-state/`；debounce 300ms + 后台编码；坏文件容错为空表 |
-| `Sources/JellyfinMac/Player/MediaResourceLoader.swift` | `AVAssetResourceLoaderDelegate`：给 AVPlayer 的每个媒体请求**现算**凭据头 | 动态头 → 自定义 scheme + delegate；固定头 → `AVURLAssetHTTPHeaderFieldsKey`；无头 → 裸 `AVURLAsset`；delegate 不碰 `@MainActor` |
+| `Sources/overtone/State/Local/LocalLibraryState.swift` | 按「后端 + 账号」持久化服务端没有的用户数据（收藏 / 播放次数 / 最近播放 / 续播位置） | `@MainActor` 门面；JSON 落 `Application Support/overtone/local-state/`；debounce 300ms + 后台编码；坏文件容错为空表 |
+| `Sources/overtone/Player/MediaResourceLoader.swift` | `AVAssetResourceLoaderDelegate`：给 AVPlayer 的每个媒体请求**现算**凭据头 | 动态头 → 自定义 scheme + delegate；固定头 → `AVURLAssetHTTPHeaderFieldsKey`；无头 → 裸 `AVURLAsset`；delegate 不碰 `@MainActor` |
 
 编译状态：`./scripts/dev-typecheck.sh` → **Build complete!**（全仓，2026-10-28）。两个文件无 warning。
 验证记录见 §5。
@@ -73,7 +73,7 @@ struct LocalLibraryRecord: Codable, Hashable, Sendable {
 ### 1.2 磁盘布局与格式（V）
 
 ```
-~/Library/Application Support/JellyfinMac/local-state/
+~/Library/Application Support/overtone/local-state/
     feiniu-<sha256(accountKey) 前 16 位>.json
     jellyfin-<...>.json
 ```

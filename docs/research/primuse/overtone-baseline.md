@@ -4,7 +4,7 @@
 > 判定口径：**一律以工作区源码为准**；README / docs 只作线索（已发现多处文档-代码漂移，见 §14）。
 > 证据格式：`文件:行号`（路径相对仓库根）。全程只读，未修改任何源码。
 > 自检实跑（2026-10-29）：`./scripts/dev-test.sh` → `[selftest] ✓ 78 项断言全部通过`（README 与架构文档写「51 项」，已过时）。
-> 规模：`Sources/JellyfinMac/**` 共 50 个 Swift 文件、22,106 行（`find Sources -name '*.swift' | xargs wc -l`）。
+> 规模：`Sources/overtone/**` 共 50 个 Swift 文件、22,106 行（`find Sources -name '*.swift' | xargs wc -l`）。
 
 ## 0. 一句话定位
 
@@ -151,7 +151,7 @@ Overtone 是 **Jellyfin / 飞牛音乐（fnOS）双后端的 macOS 流媒体音�
 
 ## 7. 播放列表与智能列表
 
-- 本地：`Application Support/JellyfinMac/playlists.json`（`PlaylistStore.swift:42-46`），普通列表 + 智能列表；`serverId / itemMap / backend` 字段支持双后端隔离与服务器绑定。
+- 本地：`Application Support/overtone/playlists.json`（`PlaylistStore.swift:42-46`），普通列表 + 智能列表；`serverId / itemMap / backend` 字段支持双后端隔离与服务器绑定。
 - 服务器同步：`PlaylistSyncService`（144 行）——全量 `syncAll`（服务器为权威）+ 创建/删除/重命名/加曲/移曲单项实时推送；无能力时静默降级纯本地（`PlaylistSyncService.swift:11-33`）。
 - 智能列表：**单规则** `SmartRule.artistKeyword`（按艺人/专辑关键字包含），每次打开动态匹配并镜像成服务器普通列表（`PlaylistStore.swift:18-20,77-95`；`MusicDataStore.swift:483-493`；`PlaylistDetailView.swift:140-156`）。
 - 排序：详情页「上移/下移」菜单（`PlaylistDetailView.swift:248-266`），**无拖拽排序**；播放队列面板有拖拽（`QueuePanelView.swift`，List.onMove）。
@@ -159,7 +159,7 @@ Overtone 是 **Jellyfin / 飞牛音乐（fnOS）双后端的 macOS 流媒体音�
 
 ## 8. 本地兜底存储
 
-- 文件：`Application Support/JellyfinMac/local-state/profile-<sha256(profileKey) 前16位>.json`（`State/Local/LocalLibraryState.swift:70-90,243-302`）。
+- 文件：`Application Support/overtone/local-state/profile-<sha256(profileKey) 前16位>.json`（`State/Local/LocalLibraryState.swift:70-90,243-302`）。
 - 作用域：`AppState.profileKey` = **归一化用户名，跨后端共享**（`AppState.swift:46-56`），条目键用 `ContentIdentity`（标题+艺人+时长±2s 指纹，`Models/Domain/ContentIdentity.swift`）→ 同一首歌在 Jellyfin/飞牛共用进度、次数、收藏与封面缓存。⚠️ 与 `docs/architecture-multibackend.md:37,95-102`「按后端+账号作用域」**不一致**（文档落后于代码）。
 - 内容：收藏、播放次数、最近播放、续播位置、已播标记；写盘 debounce 300ms + 退出 `flushNowBlocking`（`JellyfinApp.swift:136-138`）；损坏容错、SHA-256 文件名、合并规则（服务端支持收藏则以服务端为准，统计/进度本地优先，`LocalLibraryState.swift:348-390`）。
 - 定位：飞牛没有进度/统计/专辑收藏时 UI 无感（字段位置不变）。**不缓存音频文件**，只缓存用户元数据。

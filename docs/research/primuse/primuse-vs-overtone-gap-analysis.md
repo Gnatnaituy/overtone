@@ -52,8 +52,8 @@
 **Primuse 的做法**：时间范围（本周/本月/本年/全部）、播放次数/总时长/活跃天数/去重曲目、GitHub 风格热力图、听歌日历、时长趋势、按小时时段分布、Top 歌曲/艺术家/专辑，以及独立的「年度音乐报告」（10 个章节、16 种音乐人格）。难能可贵的是它对数据边界很诚实：服务端只给累计次数时就不显示热力图（`stats_server_aggregate_boundary`），只给逐次记录时不显示时长（`stats_server_event_boundary`）。
 
 **Overtone 现状**：没有统计页。已有地基其实不错：
-- `LocalLibraryState` 已按账号作用域记录 `playCount`、最近播放时间、续播位置（`Sources/JellyfinMac/State/Local/LocalLibraryState.swift:11-13`、`:497-505`）；
-- `MusicDataStore` 已有 `mostPlayedTracks` / `recentlyPlayedTracks` 派生缓存（`Sources/JellyfinMac/State/MusicDataStore.swift:67-69`）；
+- `LocalLibraryState` 已按账号作用域记录 `playCount`、最近播放时间、续播位置（`Sources/overtone/State/Local/LocalLibraryState.swift:11-13`、`:497-505`）；
+- `MusicDataStore` 已有 `mostPlayedTracks` / `recentlyPlayedTracks` 派生缓存（`Sources/overtone/State/MusicDataStore.swift:67-69`）；
 - Jellyfin 侧还有服务端 `playCount` / `lastPlayedDate` 可作种子。
 
 **建议做法**：
@@ -82,7 +82,7 @@
 
 **Primuse 的做法**：偏移补偿（蓝牙耳机几百 ms、内置扬声器约 30 ms）、逐字高亮、翻译四档（系统离线/智能/百度/离线包）、全屏歌词与多种换句动效、按文件/服务源切换歌词、打轴编辑、歌词海报。真正值得拿的是前三项与「沉浸式全屏」，后三项（打轴/写回/海报附在 3.9）属于它的重资产，不必照搬。
 
-**Overtone 现状**：有 LRC 同步歌词、封面/歌词切换，但 `LyricLine` 只有 `text` + `start`（`Sources/JellyfinMac/Models/Domain/MediaModels.swift:280-286`）；当前行选中没有偏移量，也没有翻译；全窗口沉浸式歌词需要新视图。
+**Overtone 现状**：有 LRC 同步歌词、封面/歌词切换，但 `LyricLine` 只有 `text` + `start`（`Sources/overtone/Models/Domain/MediaModels.swift:280-286`）；当前行选中没有偏移量，也没有翻译；全窗口沉浸式歌词需要新视图。
 
 **建议做法**：
 1. **偏移**（1 天）：`AppSettings` 增加 `lyricsOffsetSeconds`（±2s，步进 0.1），在 `NowPlayingView` 计算当前行时叠加；按输出设备分组记忆可作为第二步（可先用系统输出设备名做 key）。
@@ -90,7 +90,7 @@
 3. **翻译**（可选，2–3 天）：macOS 15+ 用系统 `Translation` 框架，`#available` 门控；逐行缓存；macOS 13/14 不显示入口。不要把翻译做成联网服务。
 4. **歌词来源**（可选，2–3 天）：Jellyfin 缺歌词时，用用户可配置的 LrcApi 兼容地址或 LRCLIB 兜底，本地缓存；设置里写清会发送 title/artist/album/duration。
 5. **不做**：逐字打轴与写回（Jellyfin 歌词 API 不提供逐字时间、也不支持写回），歌词编辑器（流媒体客户端不该承担）。
-6. **一个现成抓手**：飞牛的 LRC 解析其实已经处理了 `[offset:±ms]`，只是**把增强逐字标签 `<mm:ss.xx>` 剥掉了**（`Sources/JellyfinMac/Backend/Feiniu/FeiniuLyrics.swift:152-163`）。如果服务端歌词本身带逐字标签，恢复解析就能做逐字；Jellyfin 侧通常没有，所以逐字只作为「有则显示」的增强，不作为目标。
+6. **一个现成抓手**：飞牛的 LRC 解析其实已经处理了 `[offset:±ms]`，只是**把增强逐字标签 `<mm:ss.xx>` 剥掉了**（`Sources/overtone/Backend/Feiniu/FeiniuLyrics.swift:152-163`）。如果服务端歌词本身带逐字标签，恢复解析就能做逐字；Jellyfin 侧通常没有，所以逐字只作为「有则显示」的增强，不作为目标。
 
 **为什么值**：Overtone 已经有歌词骨架，偏移与全屏是「一晚上就能感受到差别」的增强，成本极低。
 
@@ -98,7 +98,7 @@
 
 **Primuse 的做法**：进度条下展示「Hi-Res 24/96」，点开可看完整规格与实际输出采样率；高保真直通/音效输出模式有明确状态；独占失败会降级并说明。
 
-**Overtone 现状**：`TrackInfoView` 已经展示容器格式、比特率、采样率、位深（`Sources/JellyfinMac/Views/Music/TrackInfoView.swift:32-47`），`MediaItem` 也已有 `format/bitrate/sampleRate/bitDepth/channels`（`Sources/JellyfinMac/Models/Domain/MediaModels.swift:154-172`）；但这些信息只在详情页，播放页看不到。`PlayableSource.playMethod`（直连/转码）也没有暴露到 UI。
+**Overtone 现状**：`TrackInfoView` 已经展示容器格式、比特率、采样率、位深（`Sources/overtone/Views/Music/TrackInfoView.swift:32-47`），`MediaItem` 也已有 `format/bitrate/sampleRate/bitDepth/channels`（`Sources/overtone/Models/Domain/MediaModels.swift:154-172`）；但这些信息只在详情页，播放页看不到。`PlayableSource.playMethod`（直连/转码）也没有暴露到 UI。
 
 **建议做法**：`MusicPlayerModel` 发布 `currentPlayMethod` 与当前曲目规格；`NowPlayingView` 在歌名下加一行细字徽章（如 `FLAC · 24bit/96kHz · 直连` 或 `AAC · 320kbps · 转码`），点开进 `TrackInfoView`。半小时到一天即可，但「烧友」感知极强。
 
@@ -106,7 +106,7 @@
 
 **Primuse 的做法**：`crossfade_mode` 固定/智能两档、时长 1–12s；自然播完按时长过渡，手动切歌用约 1 秒短过渡；下一首还没缓存到本机时**直接切换而不是硬淡**。它的无缝播放是「预解码下一首 + 边界票据 + 欠载自愈重建」（二进制日志佐证），不是简单 AVQueuePlayer。
 
-**Overtone 现状**：设置项叫「交叉淡入」，实际只是 `startFadeIn()` 把单播放器音量从 0 拉起来（`Sources/JellyfinMac/Player/MusicPlayerModel.swift:432-455`），`crossfadeSeconds` 语义是淡入时长（`AppSettings.swift:231-233`）。换曲是 `replaceCurrentItem`（`:359-398`），切轨有间隙，没有真正的重叠淡化。
+**Overtone 现状**：设置项叫「交叉淡入」，实际只是 `startFadeIn()` 把单播放器音量从 0 拉起来（`Sources/overtone/Player/MusicPlayerModel.swift:432-455`），`crossfadeSeconds` 语义是淡入时长（`AppSettings.swift:231-233`）。换曲是 `replaceCurrentItem`（`:359-398`），切轨有间隙，没有真正的重叠淡化。
 
 **前置债**：当前没有 `AVPlayerItem.status` / `FailedToPlayToEndTime` / `timeControlStatus` 监听（`overtone-baseline.md` §5），直连失败是静默的；`transcodeFallback`/`isHLS` 后端赋了值但播放器没消费。做预取、回退、离线之前先把这块补上，否则会放大故障面。
 
@@ -121,7 +121,7 @@
 
 **Primuse 的做法**：歌曲电台/相似推荐、队列快播完时接着播（`home_similar_to_format`「猜你也喜欢」、`radio` 与 Last.fm 相似源）。
 
-**Overtone 现状**：`handleEnded` 在队列末尾直接 `stopAtEnd()`；后端协议里没有 InstantMix（`Sources/JellyfinMac/Backend/MusicBackend.swift:195-259`）。Jellyfin 本身有 `/Items/{itemId}/InstantMix` 接口，飞牛侧能力未知。
+**Overtone 现状**：`handleEnded` 在队列末尾直接 `stopAtEnd()`；后端协议里没有 InstantMix（`Sources/overtone/Backend/MusicBackend.swift:195-259`）。Jellyfin 本身有 `/Items/{itemId}/InstantMix` 接口，飞牛侧能力未知。
 
 **建议做法**：`MusicBackend` 增加可选能力 `instantMix(seedID:limit:)` + `BackendCapabilities.instantMix`；`MusicPlayerModel` 在倒数第二首开始预取；设置项「队列结束后自动续播」（默认开）。
 
@@ -261,13 +261,13 @@ EQ/独占/DSD/空间音频、刮削/标签/去重、多源聚合、播客/有声
 
 ## 6. 与现有架构的接入点备忘
 
-- **后端协议**：`Sources/JellyfinMac/Backend/MusicBackend.swift`
+- **后端协议**：`Sources/overtone/Backend/MusicBackend.swift`
   - 新增 `instantMix(seedID:limit:)`、可选筛选查询；能力位加在 `BackendCapabilities`（Jellyfin 实现，飞牛抛 `.unsupported` 走门控）。
-- **播放器**：`Sources/JellyfinMac/Player/MusicPlayerModel.swift`
+- **播放器**：`Sources/overtone/Player/MusicPlayerModel.swift`
   - 统计/Scrobble 挂在 `startPlayback` / `handleTime` / `finishCurrentTrack`；预取与交叉淡化改 `loadCurrent`/`handleEnded`；音质徽章发布 `currentPlayMethod`。
-- **本地数据**：`Sources/JellyfinMac/State/Local/LocalLibraryState.swift`
+- **本地数据**：`Sources/overtone/State/Local/LocalLibraryState.swift`
   - 事件流扩展写在现有 record 旁边，沿用 `AppState.profileKey` + `ContentIdentity` 的**跨后端**作用域（注意 `overtone-baseline.md` §8：代码按归一化用户名共享，架构文档写的「后端 + 账号」已落后，别照文档抄）。
-- **设置**：`Sources/JellyfinMac/State/AppSettings.swift` + `Views/SettingsView.swift`
+- **设置**：`Sources/overtone/State/AppSettings.swift` + `Views/SettingsView.swift`
   - 新增「听歌记录」「歌词」「自动续播」分组；`crossfadeSeconds` 建议改名/拆语义。
 - **新视图**：`Views/Music/StatsView.swift`、`YearlyRecapView.swift`、`ImmersiveLyricsView.swift`；菜单栏用 `MenuBarExtra` 挂在 `JellyfinApp.swift`。
 - **设计**：所有新视图只用 `Theme` 令牌，同时适配玻璃/纸墨两套风格与五档断点。

@@ -3,7 +3,7 @@
 > 适用产品：Overtone（泛音）—— 原生 macOS Jellyfin 音乐客户端（SwiftUI，macOS 13+）  
 > 文档性质：可直接落地的完整 UI 重设计规范（视觉体系 + 信息架构 + 组件库 + 交互规则 + 可访问性基线）  
 > 与 v2 的关系：继承 v2 已落地的信息架构（首页 / 五档断点 / 令牌体系），本次完成 **深色模式全量交付、「谐波」视觉母题贯穿、边界状态全覆盖、触达热区升级** 四项增量，并给出逐页线框与状态矩阵。  
-> 令牌落地位置：`Sources/JellyfinMac/Theme.swift`（本文所有令牌名与之一一对应）
+> 令牌落地位置：`Sources/overtone/Theme.swift`（本文所有令牌名与之一一对应）
 
 
 
@@ -639,4 +639,4 @@
 
 ---
 
-**Overtone UI 重设计 v3** · 2026-10-01 · 视觉体系可直接映射至 `Sources/JellyfinMac/Theme.swift`，组件规格见 §4.5，页面规格见 §2，Liquid Glass 适配见 §7。
+**Overtone UI 重设计 v3** · 2026-10-01 · 视觉体系可直接映射至 `Sources/overtone/Theme.swift`，组件规格见 §4.5，页面规格见 §2，Liquid Glass 适配见 §7。

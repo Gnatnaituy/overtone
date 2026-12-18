@@ -4,7 +4,7 @@
 > 事实来源：`docs/research/fnos-music-api.md`（下称「协议档」）、
 > `/tmp/fnresearch/XDORG-N1_FnMusic/lib/app/services/feiniu/*.dart`（下称 [dart]）、
 > `/tmp/fnresearch/seasonyuu_FnMusic/api.md`（下称 api.md）。
-> 结构风格对齐：`Sources/JellyfinMac/Backend/Jellyfin/JellyfinBackend.swift`。
+> 结构风格对齐：`Sources/overtone/Backend/Jellyfin/JellyfinBackend.swift`。
 
 ## 0. 文件结构（每个文件只做一件事）
 
@@ -109,7 +109,7 @@ State / Views / Player 全部未动。能力差异用本目录里的 `BackendCap
 | duration | ticks/10⁷ | 秒/毫秒混用，阈值 20000 归一 |
 | 错误 | `MusicBackendError` | 同（业务码映射成中文；**不泄漏 URLError**） |
 
-## 3. 留的 TODO（全部带 `TODO(C)` 标记，可 `grep -rn "TODO(C)" Sources/JellyfinMac/Backend/Feiniu`）
+## 3. 留的 TODO（全部带 `TODO(C)` 标记，可 `grep -rn "TODO(C)" Sources/overtone/Backend/Feiniu`）
 
 1. **`authx` Cookie 编码**：协议档 §2.3 记录 [primuse] 会百分号编码 token，而 [dart]/[ps5]
    原样发。这里跟原样发（两个真机实现）。→ 若「登录成功但立刻 401」，先改成百分号编码。
@@ -242,5 +242,5 @@ curl -s -X POST "$BASE/favorite-track/create" -H "Cookie: music-token=$T" \
   > （`Player/MusicPlayerModel.swift` 引用了尚未落地的 `MediaResourceLoader`、
   > `State/PlaylistSyncService.swift` 引用了未定义的 `trackID`）。这两处不在本任务的
   > 写权限内，没有做任何改动；队友落地后同一份代码即通过。
-  > 最终这次成功编译里没有任何来自 `Sources/JellyfinMac/Backend/Feiniu/` 的
+  > 最终这次成功编译里没有任何来自 `Sources/overtone/Backend/Feiniu/` 的
   > error 或 warning。

@@ -29,7 +29,7 @@ $ find Sources -name "*.swift" | xargs wc -l | tail -1
    15850 total                      # 34 个 .swift 文件（任务书写的 12180/23 是旧口径）
 $ grep -rho "BaseItemDto" Sources --include=*.swift | wc -l
    110                              # 22 个文件
-$ grep -rho "BaseItemDto" Sources/JellyfinMac/Views Sources/JellyfinMac/Components --include=*.swift | wc -l
+$ grep -rho "BaseItemDto" Sources/overtone/Views Sources/overtone/Components --include=*.swift | wc -l
    47                               # 13 个文件（UI 层）
 $ grep -rl "APIClient.shared" Sources --include=*.swift | wc -l
    14                               # 其中 Views/ 层 5 文件 11 行
@@ -167,13 +167,13 @@ $ grep -c "testTarget" Package.swift
 | C12 | `AppState.swift:124-136` | `loadLibraries()`：`/Users/{uid}/Views` + `collectionType` 白名单（`:128`，含 movies/tvshows 等影视类型） | 抽象 | 侧栏资料库 |
 | C13 | `AppState.swift:138-156` | `logout()` 清 4 个 UserDefaults 键 + 2 个 Keychain 账号 | 重写 | 登出 |
 | C14 | `State/PlaylistStore.swift:4-19` | `Playlist.serverId: String?` / `itemMap: [String:String]?` —— **服务器绑定只有一维**（无后端/服务器标识） | 参数化 | 歌单同步 |
-| C15 | `PlaylistStore.swift:40-44` | 持久化路径 `Application Support/JellyfinMac/playlists.json` | 参数化（**不要改名**，见 R8） | 数据迁移 |
+| C15 | `PlaylistStore.swift:40-44` | 持久化路径 `Application Support/overtone/playlists.json` | 参数化（数据目录 2026-12-18 已随彻底改名切到 `overtone`，旧数据需迁移，见 R8） | 数据迁移 |
 | C16 | `PlaylistStore.swift:126-136,138-161,164-188` | 增删/排序后 `Task { pushAdd/pushRemove/pushRename }` —— 本地变更**无条件**推服务器 | 参数化（能力门控） | 歌单操作 |
 | C17 | `PlaylistSyncService.swift:25-91` | `syncAll()`：拉 `/Users/{uid}/Items?IncludeItemTypes=Playlist` → 合并 → 上传未同步 → 智能列表镜像 | 重写 | 启动/刷新 |
 | C18 | `PlaylistSyncService.swift:95-158` | 五项写操作全部 Jellyfin 路径（含 `UserId` 查询参数、`EntryIds` 删除语义） | 重写 | 歌单 |
 | C19 | `PlaylistSyncService.swift:170-173` | `fetchEntryId` 依赖 `playlistItemId`（Jellyfin 独有的「条目 id ≠ 曲目 id」） | 抽出 | 歌单删条目 |
 | C20 | `State/AppSettings.swift:14-40` + `:226-229` | `Quality`→`bitrate`→`requiresTranscode`（**转码是全局假设**，不是后端能力） | 参数化 | 播放音质 |
-| C21 | `State/KeychainHelper.swift:5-6` | `service = "com.jellyfin.mac-client"`（Bundle ID 复用，见 `docs/naming.md` 明确「未改」） | 参数化 | 免登录 |
+| C21 | `State/KeychainHelper.swift:5-6` | `service = "com.jellyfin.mac-client"`（Bundle ID 复用，`docs/naming.md` 说明仍保留历史值） | 参数化 | 免登录 |
 | C22 | `KeychainHelper.swift:12,14-25` | account = 用户名；token 反而存 `UserDefaults`（ad-hoc 签名 + ACL 导致弹框，刻意为之） | 重写（命名空间 + 迁移） | 凭据 |
 
 ### D. 播放链路（`Player/`）
@@ -229,12 +229,12 @@ $ grep -c "testTarget" Package.swift
 
 ```
 # 命令（可复跑）
-$ grep -rho "BaseItemDto" Sources/JellyfinMac/Views Sources/JellyfinMac/Components | wc -l
+$ grep -rho "BaseItemDto" Sources/overtone/Views Sources/overtone/Components | wc -l
 47
-$ grep -rl "BaseItemDto" Sources/JellyfinMac/Views Sources/JellyfinMac/Components | wc -l
+$ grep -rl "BaseItemDto" Sources/overtone/Views Sources/overtone/Components | wc -l
 13
 $ grep -rho "\.\(id\|name\|album\|albumArtist\|userData\|type\|collectionType\|mediaSources\)\b" \
-    Sources/JellyfinMac/Views Sources/JellyfinMac/Components | sort | uniq -c | sort -rn
+    Sources/overtone/Views Sources/overtone/Components | sort | uniq -c | sort -rn
  83 .id      59 .name      32 .album      24 .albumArtist
  14 .userData  5 .productionYear  3 .serverId  2 .type  2 .collectionType  1 .mediaSources
 ```
@@ -555,7 +555,7 @@ let playerItem = AVPlayerItem(url: url)                              // :340  �
 证据：`collectionType == "music"` 在 3 处重复（`MusicDataStore.swift:198`、`MainView.swift:691`、`SettingsView.swift:299`），且请求全靠 `ParentId`（`MusicDataStore.swift:259,270,281`）。飞牛可能**没有「媒体库」这一层**（直接全库曲目）。缓解：协议里 `musicLibraries()` 允许返回单元素数组；`resolveLibraryId` 的三份重复代码合并到一处（顺手修掉）。
 
 **R8 · 多服务器与凭据迁移（中，不可回滚）**
-证据：`UserDefaults` 键 `serverURL/token/username` 单值（`AppState.swift:19-26`）；Keychain `service` 写死 `com.jellyfin.mac-client`、account = 用户名（`KeychainHelper.swift:5-6`、`AppState.swift:55`）→ 两台服务器上的**同名用户会互相覆盖**。更麻烦的是 `docs/naming.md` 明确写着 Bundle ID 与数据目录「**未改**，改了要重新登录一次 / 会丢列表」：`Application Support/JellyfinMac/playlists.json`（`PlaylistStore.swift:42`）。缓解：**不要改 Bundle ID 与目录名**，只加命名空间（`scopeID`）+ 一次性迁移；迁移失败必须保留旧键兜底（代码里已有这种谨慎模式可照抄：`AppState.swift:48-57, 105-113`）。
+证据：`UserDefaults` 键 `serverURL/token/username` 单值（`AppState.swift:19-26`）；Keychain `service` 写死 `com.jellyfin.mac-client`、account = 用户名（`KeychainHelper.swift:5-6`、`AppState.swift:55`）→ 两台服务器上的**同名用户会互相覆盖**。更麻烦的是 `docs/naming.md` 说明 Bundle ID 仍保留历史值 `com.jellyfin.mac-client`（改了要重新登录），数据目录则已在 2026-12-18 彻底改名时切到 `Application Support/overtone/`：`playlists.json`（`PlaylistStore.swift:42`），旧目录数据不会自动迁移。缓解：**不要改 Bundle ID**；为改名前的数据目录做一次性迁移并保留旧键兜底，只加命名空间（`scopeID`）；迁移失败必须保留旧键兜底（代码里已有这种谨慎模式可照抄：`AppState.swift:48-57, 105-113`）。
 
 **R9 · 没有测试 target，回归全靠手测（中）**
 证据：`Package.swift` 只有 `executableTarget`，`grep -c testTarget` = 0。双后端 × 两视觉风格（glass/paper）× 五档断点（W0–W4）→ 手测矩阵至少 20 组。缓解：M12 按 2.5 人日预留；建议先补 3 个纯函数单测（`formatPlaybackTime`、`camelize`、派生数据排序）作为回归锚点，成本 <0.5 人日。
@@ -624,11 +624,11 @@ let playerItem = AVPlayerItem(url: url)                              // :340  �
 find Sources -name "*.swift" | xargs wc -l | tail -1
 # DTO 泄漏（总 / UI 层 / 文件数）
 grep -rho "BaseItemDto" Sources --include=*.swift | wc -l
-grep -rho "BaseItemDto" Sources/JellyfinMac/Views Sources/JellyfinMac/Components --include=*.swift | wc -l
+grep -rho "BaseItemDto" Sources/overtone/Views Sources/overtone/Components --include=*.swift | wc -l
 grep -rl "BaseItemDto" Sources --include=*.swift | wc -l
 # UI 真正读到的字段
 grep -rho "\.\(id\|name\|album\|albumArtist\|userData\|type\|collectionType\|mediaSources\)\b" \
-  Sources/JellyfinMac/Views Sources/JellyfinMac/Components | sort | uniq -c | sort -rn
+  Sources/overtone/Views Sources/overtone/Components | sort | uniq -c | sort -rn
 # 单例泄漏
 grep -rl "APIClient.shared" Sources --include=*.swift | wc -l
 # 无测试 target

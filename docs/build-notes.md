@@ -15,7 +15,7 @@ Liquid Glass。对比 Chrome 的二进制是 `minos 13.0 / sdk 26.5` —— 最�
 （继续支持 macOS 13+），sdk 用真实 SDK 版本**。检查方式：
 
 ```bash
-vtool -show-build build/Overtone.app/Contents/MacOS/JellyfinMac   # 应显示 sdk 27.0 之类
+vtool -show-build build/Overtone.app/Contents/MacOS/overtone   # 应显示 sdk 27.0 之类
 ```
 
 ## 没有 Xcode 时（SwiftUI 宏插件兜底）

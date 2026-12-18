@@ -27,10 +27,10 @@ build() {
     echo ""
     echo "▶ $(date '+%H:%M:%S') 检测到源码变更，开始打包..."
     if ./scripts/build-app.sh; then
-        # 进程名取自可执行文件名（Swift target 仍叫 JellyfinMac），不是 App 显示名
-        if [ "$RESTART" = "1" ] && pgrep -x JellyfinMac >/dev/null; then
+        # 进程名取自可执行文件名（Swift target 与可执行文件都叫 overtone），不是 App 显示名
+        if [ "$RESTART" = "1" ] && pgrep -x overtone >/dev/null; then
             echo "▶ 应用正在运行，重启以加载新版本..."
-            pkill -x JellyfinMac
+            pkill -x overtone
             sleep 1
             open build/Overtone.app
             echo "✅ 已重启 build/Overtone.app"

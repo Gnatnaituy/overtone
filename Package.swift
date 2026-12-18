@@ -34,12 +34,12 @@ let platformVersionFlags: [String] = sdkVersion.isEmpty ? [] : [
 ]
 
 let package = Package(
-    name: "JellyfinMac",
+    name: "overtone",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "JellyfinMac",
-            path: "Sources/JellyfinMac",
+            name: "overtone",
+            path: "Sources/overtone",
             linkerSettings: platformVersionFlags.isEmpty
                 ? []
                 : [.unsafeFlags(platformVersionFlags)]

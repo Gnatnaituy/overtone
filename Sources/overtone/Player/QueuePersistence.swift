@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - 队列快照
 
-/// 播放队列的持久化快照（`Application Support/JellyfinMac/queue-state.json`）。
+/// 播放队列的持久化快照（`Application Support/overtone/queue-state.json`）。
 ///
 /// 为什么快照要带 `backendKind` 与 `savedAt`：
 /// - 队列里的 `MediaItem` 属于**某个后端实例**（id / 封面引用 / 播放源都是后端作用域的），
@@ -140,7 +140,7 @@ enum QueuePersistence {
     /// 超过一周的队列不再恢复
     static let maximumAge: TimeInterval = 7 * 24 * 60 * 60
 
-    /// `Application Support/JellyfinMac/`
+    /// `Application Support/overtone/`
     ///
     /// 与 `LocalLibraryState` 的 `local-state/` 平级：队列是「播放会话」而非用户数据，
     /// 单独一个文件，损坏时可整份丢弃，不牵连播放进度/收藏。
@@ -149,7 +149,7 @@ enum QueuePersistence {
             .urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support", isDirectory: true)
-        return base.appendingPathComponent("JellyfinMac", isDirectory: true)
+        return base.appendingPathComponent("overtone", isDirectory: true)
     }()
 
     static var fileURL: URL {

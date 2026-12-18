@@ -693,7 +693,7 @@ enum PlaybackStats {
 
 // MARK: - 落盘
 
-/// 播放历史的磁盘层：`Application Support/JellyfinMac/playback-history/profile-<sha256 前 16 位>.json`
+/// 播放历史的磁盘层：`Application Support/overtone/playback-history/profile-<sha256 前 16 位>.json`
 ///
 /// 为什么按账号分文件：统计是「个人」数据，同机多账号（家庭共享）不能互相污染。
 /// 文件名只用账号 key 的 sha256 前 16 位 —— 与 `LocalLibraryState` 同一约定：
@@ -704,7 +704,7 @@ enum PlaybackHistoryPersistence {
     /// 当前文件格式版本
     static let schemaVersion = 1
 
-    /// `Application Support/JellyfinMac/playback-history/`
+    /// `Application Support/overtone/playback-history/`
     ///
     /// 只解析一次：`FileManager.urls(for:in:)` 每次都会走系统目录查询。
     static let directoryURL: URL = {
@@ -713,7 +713,7 @@ enum PlaybackHistoryPersistence {
             ?? URL(fileURLWithPath: NSHomeDirectory())
                 .appendingPathComponent("Library/Application Support", isDirectory: true)
         return base
-            .appendingPathComponent("JellyfinMac", isDirectory: true)
+            .appendingPathComponent("overtone", isDirectory: true)
             .appendingPathComponent("playback-history", isDirectory: true)
     }()
 

@@ -1,6 +1,6 @@
 # Overtone 接入飞牛云 NAS：工作量评估
 
-> 评估对象：当前 `Sources/JellyfinMac`（SwiftUI，15,850 行，只支持 Jellyfin 单后端）
+> 评估对象：当前 `Sources/overtone`（SwiftUI，15,850 行，只支持 Jellyfin 单后端）
 > 参考对象：**飞牛音乐**（fnOS 原生音乐应用，2026-08-27 随 fnOS 正式上线，2026-09-16 独立 App 三端同步：iOS / Android / 鸿蒙；官方桌面端只有 Web，无 macOS）
 > 评估日期：2026-10-28 · 人日口径：1 人日 = 6 小时有效编码，单人熟悉 SwiftUI 的中级工程师
 > 证据分级：**V** 源码直读／本机实测 · **S** 一手页面或仓库静态文件 · **A** 第三方实测报道 · **C** 待验证 · **U** 未核实
@@ -168,7 +168,7 @@
 | **R4** | **「全量入内存 + 客户端派生」假设**（`MusicDataStore.swift:213-233`）：飞牛强制分页后，首页四个模块与三种排序全部失真 | V | 分页窗口化，或先接受「首屏 N 千首」的上限并显式提示 |
 | **R5** | **飞牛无 `userData`** → 收藏态/播放统计静默缺失，用户以为「坏了」 | S | `BackendCapabilities` 门控 + 空态文案（不能只留白） |
 | **R6** | **图片缓存键失效**：`ImageCache` 键 = `url.absoluteString`（`MediaComponents.swift:16`），若 URL 带时间戳签名则滚动即重下 | V | 封面统一走 `ArtworkRef.cacheKey`（`coverId+size`） |
-| **R7** | **多服务器凭据互相覆盖**：Keychain `service` 写死 `com.jellyfin.mac-client`、account = 用户名 | V | 加 `scopeID` 命名空间 + 一次性迁移；**不要改 Bundle ID / 目录名**（`docs/naming.md` 明确说会丢列表） |
+| **R7** | **多服务器凭据互相覆盖**：Keychain `service` 写死 `com.jellyfin.mac-client`、account = 用户名 | V | 加 `scopeID` 命名空间 + 一次性迁移；**不要改 Bundle ID**；数据目录已统一为 `overtone`，旧数据需迁移（见 `docs/naming.md`） |
 | **R8** | **没有测试 target**，回归全靠手测；双后端 × 两风格 × 五档断点 ≈ 20 组 | V（`Package.swift` 只有 `executableTarget`） | 预留 2 人日；先补 3 个纯函数单测 |
 | **R9** | 自签 HTTPS 证书 + `AVPlayer` 自有网络栈，`URLSession` 的信任策略未必覆盖 | C | P0 只承诺 http 内网 / 可信 https |
 | **R10** | CUE 整轨、`accessStatus != 0` 不可播曲目、416 越界 | S | 逐条按协议档 §7.7 的 15 条坑清单处理 |
