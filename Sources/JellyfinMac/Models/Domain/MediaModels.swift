@@ -4,7 +4,7 @@ import Foundation
 
 /// 支持的媒体后端。运行时一次只有一个「活动后端」，但数据模型与状态层
 /// 不做单后端假设（为将来「多服务器并存」留出形状）。
-enum BackendKind: String, Codable, CaseIterable, Identifiable {
+enum BackendKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case jellyfin
     case feiniu
 
@@ -48,7 +48,7 @@ enum BackendKind: String, Codable, CaseIterable, Identifiable {
 /// 47 处 UI 调用点全部变成泛型或协议存在类型，收益（类型上不可能把专辑当曲目传）
 /// 远小于成本（每个组件都要泛型化）。真正的边界在**后端**：后端把各自的 wire 格式
 /// 映射成这一种领域条目，UI 与状态层只认它。
-enum MediaKind: String, Codable, CaseIterable {
+enum MediaKind: String, Codable, CaseIterable, Sendable {
     case track
     case album
     case artist
@@ -68,7 +68,7 @@ enum MediaKind: String, Codable, CaseIterable {
 
 // MARK: - 封面引用
 
-enum ArtworkKind: String, Codable, Hashable {
+enum ArtworkKind: String, Codable, Hashable, Sendable {
     case primary
     case thumbnail
 }
@@ -80,7 +80,7 @@ enum ArtworkKind: String, Codable, Hashable {
 /// ② 不同后端 URL 构造方式不同，模型层不该知道；③ 换后端后旧缓存应失效。
 /// 所以领域层只传「引用」，由活动后端在渲染前解析成 URL，缓存键用 `cacheKey`
 /// （与签名无关的稳定值）。
-struct ArtworkRef: Codable, Hashable {
+struct ArtworkRef: Codable, Hashable, Sendable {
     let backend: BackendKind
     let itemID: String
     var kind: ArtworkKind = .primary
@@ -112,7 +112,7 @@ struct ArtworkRef: Codable, Hashable {
 ///
 /// 飞牛音乐只提供收藏，没有播放次数与续播位置 —— 那两项由本地存储兜底
 /// （`LocalLibraryState`），但**字段位置不变**，UI 无需区分数据来自服务端还是本地。
-struct MediaUserData: Codable, Hashable {
+struct MediaUserData: Codable, Hashable, Sendable {
     var isFavorite: Bool = false
     var playCount: Int = 0
     var lastPlayed: Date?
@@ -132,7 +132,7 @@ struct MediaUserData: Codable, Hashable {
 // MARK: - 领域条目
 
 /// 统一的媒体条目（曲目 / 专辑 / 艺人 / 播放列表）。
-struct MediaItem: Identifiable, Hashable, Codable {
+struct MediaItem: Identifiable, Hashable, Codable, Sendable {
     /// 后端内唯一 id（Jellyfin 的 BaseItemDto.Id / 飞牛的 GUID）
     let id: String
     let backend: BackendKind

@@ -12,7 +12,7 @@ import Foundation
 /// 为什么 `playMode` 存字符串而不是 `MusicPlayerModel.PlayMode`：
 /// 持久化层与播放器解耦，播放器改枚举（加新模式）时这份文件不需要一起改；
 /// 读到不认识的字符串时播放器退化成顺序播放即可（见 `QueueSnapshot.validated` 的调用方）。
-struct QueueSnapshot: Codable, Equatable {
+struct QueueSnapshot: Codable, Equatable, Sendable {
     /// 文件格式版本（未来字段语义变化时迁移用）
     var version: Int
     /// 保存时的活动后端
@@ -201,26 +201,45 @@ enum QueuePersistence {
 
     // MARK: 写
 
-    /// 同步保存（原子写）。
+    /// 保存（原子写，提交到串行后台队列异步执行）。
     ///
     /// 空队列等价于 `clear()`：不写一份「空队列文件」，否则下次启动会读到空快照再删一遍。
+    /// 编码 + 写盘放到串行 IO 队列（utility QoS）上异步做 —— 以前是在主线程同步
+    /// `JSONEncoder().encode` + 原子写，暂停 / seek / 每 10–30 秒的定时保存都会卡 UI。
     static func save(_ snapshot: QueueSnapshot) {
         guard !snapshot.tracks.isEmpty else {
             clear()
             return
         }
+        ioQueue.async {
+            write(snapshot)
+        }
+    }
+
+    /// 同步保存：只给「进程马上退出」的兜底用（`applicationWillTerminate` 里来不及等异步）。
+    /// 与排在前面的异步保存在同一条串行队列上，保证不会被更旧的快照覆盖。
+    static func saveSynchronously(_ snapshot: QueueSnapshot) {
+        guard !snapshot.tracks.isEmpty else {
+            clear()
+            return
+        }
         ioQueue.sync {
-            let url = fileURL
-            do {
-                try FileManager.default.createDirectory(
-                    at: directoryURL,
-                    withIntermediateDirectories: true
-                )
-                let data = try encoder.encode(snapshot)
-                try data.write(to: url, options: .atomic)
-            } catch {
-                print("[QueuePersistence] 写入失败 \(url.lastPathComponent): \(error)")
-            }
+            write(snapshot)
+        }
+    }
+
+    /// 只能在 `ioQueue` 上调用。
+    private static func write(_ snapshot: QueueSnapshot) {
+        let url = fileURL
+        do {
+            try FileManager.default.createDirectory(
+                at: directoryURL,
+                withIntermediateDirectories: true
+            )
+            let data = try encoder.encode(snapshot)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            print("[QueuePersistence] 写入失败 \(url.lastPathComponent): \(error)")
         }
     }
 

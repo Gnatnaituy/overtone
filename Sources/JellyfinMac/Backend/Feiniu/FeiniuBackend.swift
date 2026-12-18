@@ -20,8 +20,8 @@ import Foundation
 final class FeiniuBackend: MusicBackend {
     let kind: BackendKind = .feiniu
 
-    /// 能力声明：用自建副本而不是 `BackendCapabilities.feiniu`（见文件末尾 extension 的说明）。
-    let capabilities = BackendCapabilities.feiniuBackend
+    /// 能力声明：统一用 `BackendCapabilities.feiniu`（唯一一份，别再自建副本）。
+    let capabilities = BackendCapabilities.feiniu
 
     var playbackPreferences = PlaybackPreferences()
 
@@ -257,14 +257,16 @@ final class FeiniuBackend: MusicBackend {
         // 这是协议限制，不是 bug（协议档 §7.2）。
         let pageNumber = offset > 0 ? (offset / size) + 1 : 1
 
-        var query: [URLQueryItem] = [URLQueryItem(name: "page", value: String(pageNumber))]
-        query.append(URLQueryItem(name: "size", value: String(size)))
+        var query: [URLQueryItem] = []
         // 排序：`sort=字段,方向`（协议档 §7.2、§10.3）。艺人列表没有 sort 参数。
         if kind != .artist, let sortValue = Self.sortValue(kind: kind, sort: sort) {
             query.append(URLQueryItem(name: "sort", value: sortValue))
         }
 
-        let result = try await fetchPage(path: path, query: query)
+        // page/size 只能由 fetchPage 追加一次 —— 以前这里先塞进 query 再调用 fetchPage，
+        // 最终 URL 会重复带上 `page=…&size=…` 和默认的 `page=1&size=100`，服务端取到哪组
+        // 全看实现（两组都错）：分页会原地打转 / 重复。
+        let result = try await fetchPage(path: path, query: query, page: pageNumber, size: size)
         let items = result.items.compactMap { Self.mapItem($0, kind: kind) }
         return Paged(
             items: items,
@@ -932,37 +934,4 @@ final class FeiniuBackend: MusicBackend {
         }
         return name
     }
-}
-
-// MARK: - 能力声明（飞牛专用副本）
-
-extension BackendCapabilities {
-    /// 飞牛后端自己的能力副本。
-    ///
-    /// 为什么不直接用 `BackendCapabilities.feiniu`：协议层那份把 `search` 标成了 `false`，
-    /// 而本后端用 `/api/v1/search/{track,album,artist}` 三个端点实现了搜索
-    /// （协议档 §3.5，V+S 级证据；响应是分页结构 `{list,total}`）。
-    /// 并行开发期间 `MusicBackend.swift` 由别人维护，所以这里**自建一份常量**，
-    /// 不动协议层；等分支合并后再决定是否把协议层那份改成 `search: true`。
-    ///
-    /// 其余字段与协议层一致，理由：
-    /// - `serverPaging`：飞牛强制 `page`/`size`；
-    /// - `playbackProgress` / `playStats`：飞牛没有进度上报、没有播放统计（协议档 §7.4）；
-    /// - `albumArtistFavorites`：只有曲目级收藏；
-    /// - `transcode`：有 `/track/transcode`（仅 opus 一档）；
-    /// - `playlistReorder`：**没有重排端点**（协议档 §5.4 / §7.4）。
-    static let feiniuBackend = BackendCapabilities(
-        serverPaging: true,
-        playbackProgress: false,
-        playStats: false,
-        trackFavorites: true,
-        albumArtistFavorites: false,
-        transcode: true,
-        lyrics: true,
-        remotePlaylists: true,
-        playlistReorder: false,
-        search: true,
-        artistBrowsing: true,
-        instantMix: false
-    )
 }

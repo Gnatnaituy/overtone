@@ -118,6 +118,8 @@ final class MusicPlayerModel: ObservableObject {
     private var lastReportAt: Date = .distantPast
     private var playStartedAt: Date?
     private var currentPlayMethod: PlayMethod = .directPlay
+    /// 换曲装载代次：同一首被快速连点 / 多次 `loadCurrent` 时，只让最后一次的异步结果起播
+    private var loadGeneration = 0
 
     // MARK: 播放失败 / 缓冲监听
 
@@ -127,6 +129,8 @@ final class MusicPlayerModel: ObservableObject {
     private var didRetryWithFallback = false
     /// 当前曲目是否已报出终态错误（`status.failed` 与 `failedToPlayToEndTime` 可能先后到达）
     private var didReportTerminalFailure = false
+    /// 当前曲目是否已按「自然播完」结算过（防止 handleEnded → stopAtEnd 重复记一次）
+    private var didNoteNaturalEnd = false
     /// `AVPlayerItem.status` 的 KVO（起播失败）
     private var itemStatusObservation: NSKeyValueObservation?
     /// `AVPlayer.timeControlStatus` 的 KVO（缓冲/等待中）
@@ -361,7 +365,7 @@ final class MusicPlayerModel: ObservableObject {
             QueuePersistence.clear()
             return
         }
-        QueuePersistence.save(snapshot)
+        QueuePersistence.saveSynchronously(snapshot)
     }
 
     /// 退出兜底镜像：主 actor 写、退出回调（任意线程）读，用锁保护。
@@ -647,6 +651,8 @@ final class MusicPlayerModel: ObservableObject {
     ///   它同步清空 `self.prefetched` —— 不先摘下来，切曲时刚预取好的 item 会被丢掉。
     private func loadCurrent(prefetchedOverride: PrefetchedTrack? = nil) {
         guard let track = currentTrack else { return }
+        loadGeneration &+= 1
+        let generation = loadGeneration
         finishCurrentTrack(finished: false)
         isSeeking = false
         errorMessage = nil
@@ -668,7 +674,7 @@ final class MusicPlayerModel: ObservableObject {
             do {
                 let source = try await backend.playableSource(for: item)
                 // 解析期间可能已换曲 / 清空队列：只认「当前仍是这一首」的结果
-                guard self.currentTrack?.id == item.id else { return }
+                guard generation == self.loadGeneration, self.currentTrack?.id == item.id else { return }
                 if let reason = source.unplayableReason {
                     errorMessage = reason
                     isLoading = false
@@ -678,7 +684,7 @@ final class MusicPlayerModel: ObservableObject {
                 }
                 startPlayback(source: source, track: item)
             } catch {
-                guard self.currentTrack?.id == item.id else { return }
+                guard generation == self.loadGeneration, self.currentTrack?.id == item.id else { return }
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 isLoading = false
                 isPlaying = false
@@ -717,6 +723,7 @@ final class MusicPlayerModel: ObservableObject {
             didRetryWithFallback = false
         }
         didReportTerminalFailure = false
+        if !isRetry { didNoteNaturalEnd = false }
 
         player.replaceCurrentItem(with: playerItem)
         progress.duration = track.duration
@@ -1023,11 +1030,11 @@ final class MusicPlayerModel: ObservableObject {
         startTransitionTimer()
     }
 
-    private func pauseAfterFadeOut() {
+    private func pauseAfterFadeOut(reportProgress: Bool = true) {
         player.pause()
         isPlaying = false
         player.volume = 0
-        reportProgress(force: true)
+        if reportProgress { self.reportProgress(force: true) }
         updateNowPlayingInfo()
         player.volume = Float(volume.level)
         saveQueueStateNow()
@@ -1455,7 +1462,12 @@ final class MusicPlayerModel: ObservableObject {
             isPaused: true,
             playMethod: playMethod
         )) }
-        MusicDataStore.shared.noteProgress(track, position: position)
+        // 自然播完时调用方（stopAtEnd）已经走过 notePlaybackFinished；这里再补一条
+        // noteProgress 会把刚清掉的续播位置写回 duration，并让 Scrobble 重新开一条会话、
+        // 再发一次 Now Playing。`finished == true` 时只发 stopped 上报。
+        if !finished {
+            MusicDataStore.shared.noteProgress(track, position: position)
+        }
         playStartedAt = nil
     }
 
@@ -1486,6 +1498,10 @@ final class MusicPlayerModel: ObservableObject {
     }
 
     private func handleEnded() {
+        // 自然播到结尾：不管是切下一首、单曲重播还是停播，都先按「播完」结算一次。
+        // 以前只有队尾的 stopAtEnd 会调 notePlaybackFinished，非队尾切走的歌 completed 恒为 false。
+        markCurrentTrackFinished()
+
         // 过渡进行中：先看是不是「淡出方播完了」
         if let current = transition {
             switch current.kind {
@@ -1499,17 +1515,15 @@ final class MusicPlayerModel: ObservableObject {
             case .fadeOutAndPause:
                 transition = nil
                 stopTransitionTimer()
-                pauseAfterFadeOut()
+                // 进度已在 markCurrentTrackFinished 结算成「已播完」，别再报一次进度
+                pauseAfterFadeOut(reportProgress: false)
                 return
             }
         }
 
         switch playMode {
         case .singleRepeat:
-            Task { await seek(to: 0) }
-            player.play()
-            isPlaying = true
-            startFadeIn()
+            restartFromBeginningAfterEnd()
         case .sequential:
             if currentIndex < queue.count - 1 {
                 transitionToNextTrack()
@@ -1518,9 +1532,7 @@ final class MusicPlayerModel: ObservableObject {
             }
         case .listRepeat:
             guard queue.count > 1 else {
-                Task { await seek(to: 0) }
-                player.play()
-                isPlaying = true
+                restartFromBeginningAfterEnd()
                 return
             }
             transitionToNextTrack()
@@ -1536,18 +1548,53 @@ final class MusicPlayerModel: ObservableObject {
     private func stopAtEnd() {
         isPlaying = false
         progress.position = progress.duration
-        if let track = currentTrack {
-            MusicDataStore.shared.notePlaybackFinished(track)
-        }
+        markCurrentTrackFinished()
         finishCurrentTrack(finished: true)
         updateNowPlayingInfo()
         saveQueueStateNow()
+    }
+
+    /// 自然播完 / 停止在队尾的统一结算：清续播位置、记一条 completed 播放。
+    /// 幂等：同一首只结算一次（handleEnded 先调一次，stopAtEnd 再调时直接返回）。
+    private func markCurrentTrackFinished() {
+        guard !didNoteNaturalEnd, let track = currentTrack else { return }
+        didNoteNaturalEnd = true
+        progress.position = progress.duration
+        MusicDataStore.shared.notePlaybackFinished(track)
+        // 立刻发 stopped 上报并把 playStartedAt 清掉：后续换曲路径里的
+        // finishCurrentTrack(...) 就不会再补一条 noteProgress（那会把刚清掉的
+        // 续播位置写回 duration，并让 Scrobble 重新开一条会话）。
+        finishCurrentTrack(finished: true)
+    }
+
+    /// 单曲循环 / 只有一首的列表循环：播完后从头重播，按一次新的播放开始重新计入统计。
+    private func restartFromBeginningAfterEnd() {
+        guard let track = currentTrack else { return }
+        playStartedAt = Date()
+        MusicDataStore.shared.notePlaybackStarted(track)
+        let backend = self.backend
+        let method = currentPlayMethod
+        Task { await backend.report(PlaybackEvent(
+            kind: .started,
+            itemID: track.id,
+            position: 0,
+            duration: progress.duration,
+            isPaused: false,
+            playMethod: method
+        )) }
+        Task { await seek(to: 0) }
+        player.play()
+        isPlaying = true
+        startFadeIn()
+        updateNowPlayingInfo()
     }
 
     private func handleTime(_ seconds: Double, isSecondary: Bool) {
         // 重叠期间进度以主播放器为准：备用播放器此时在放下一首，它的 tick 一律忽略
         guard isSecondary == activeIsSecondary else { return }
         guard !isSeeking else { return }
+        // 换曲瞬间 AVPlayer 偶尔给出 NaN / 负数：写进 progress.position 会污染进度条与落盘
+        guard seconds.isFinite, seconds >= 0 else { return }
         progress.position = seconds
         reportProgress()
         // 退出兜底镜像每个 tick 都刷（COW 数组拷贝，成本可忽略）；写盘按 10/30 秒节流

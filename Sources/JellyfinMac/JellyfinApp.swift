@@ -140,6 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 而「续播位置」正是退出时最容易丢、用户最能感知的一类数据。
     func applicationWillTerminate(_ notification: Notification) {
         LocalLibraryState.shared.flushNowBlocking()
+        // 播放列表存盘已移到后台队列：退出前同步落下最新内存快照，防止 debounce 中的改动丢失
+        PlaylistStore.shared.flushSynchronously()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

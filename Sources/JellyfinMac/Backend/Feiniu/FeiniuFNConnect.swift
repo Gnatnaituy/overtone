@@ -349,9 +349,11 @@ enum FeiniuFNConnect {
             request.setValue(FeiniuFNConnectConstants.relayCookie, forHTTPHeaderField: "Cookie")
         }
 
+        // 捕获不可变副本：`request` 是 var，@Sendable 闭包捕获可变局部变量在 Swift 6 是错误
+        let preparedRequest = request
         do {
             let (data, response) = try await withTimeout(candidate.timeout) {
-                try await session.data(for: request)
+                try await session.data(for: preparedRequest)
             }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return false }
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {

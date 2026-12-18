@@ -1560,10 +1560,16 @@ final class AccessibilityDisplayObserver: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            guard let self else { return }
-            let value = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-            if self.reduceTransparency != value { self.reduceTransparency = value }
+            // 通知回调是 @Sendable：不能在里面直接读写 @MainActor 状态
+            Task { @MainActor [weak self] in
+                self?.refreshReduceTransparency()
+            }
         }
+    }
+
+    private func refreshReduceTransparency() {
+        let value = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        if reduceTransparency != value { reduceTransparency = value }
     }
 }
 

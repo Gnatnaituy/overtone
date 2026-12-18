@@ -83,8 +83,9 @@ struct BackendCapabilities {
         lyrics: true,
         remotePlaylists: true,
         playlistReorder: false,
-        search: false,
-        artistBrowsing: true
+        search: true,
+        artistBrowsing: true,
+        instantMix: false
     )
 }
 

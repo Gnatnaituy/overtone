@@ -782,6 +782,40 @@ enum PlaybackHistoryPersistence {
             print("[PlaybackHistory] 删除失败 \(url.lastPathComponent): \(error)")
         }
     }
+
+    // MARK: 串行写盘
+
+    /// 所有写盘（含删除）都排在这一条串行队列上。
+    ///
+    /// 以前每次 `flushNow` 各起一个 `Task.detached` 写盘：上一份快照的编码/写文件
+    /// 若比后一份慢，旧快照会**后完成**并把新数据覆盖掉（丢一首歌的统计）。
+    /// 串行队列保证「后提交的写入一定后执行、最后落盘的是最新快照」。
+    private static let writeQueue = DispatchQueue(
+        label: "com.overtone.playback-history-write",
+        qos: .utility
+    )
+
+    /// 异步排队写一份快照（主线程不参与编码/写盘）。
+    static func writeAsync(_ events: [ListeningEvent], profileHash: String) {
+        writeQueue.async {
+            performWrite(events, profileHash: profileHash)
+        }
+    }
+
+    /// 同步写：只给退出流程兜底（会先等排在前面的异步写入跑完，再写最新快照）。
+    static func writeSynchronously(_ events: [ListeningEvent], profileHash: String) {
+        writeQueue.sync {
+            performWrite(events, profileHash: profileHash)
+        }
+    }
+
+    /// 与写盘同队列的删除：同步等排在前面的写入跑完再删，不会出现
+    /// 「删完文件后被旧快照写回来」，也不会出现「清空后立刻退出、删除还没执行」。
+    static func removeFileSerial(profileHash: String) {
+        writeQueue.sync {
+            removeFile(profileHash: profileHash)
+        }
+    }
 }
 
 // MARK: - 播放历史仓库
@@ -798,7 +832,7 @@ enum PlaybackHistoryPersistence {
 ///
 /// 线程模型：
 /// - 内存态全在 `@MainActor`（与状态层同一个 actor，读写不加锁）；
-/// - 编码 + 写盘在 `PlaybackHistoryPersistence.performWrite`（后台线程池）；
+/// - 编码 + 写盘在 `PlaybackHistoryPersistence.writeAsync`（串行后台队列，保证先后顺序）；
 /// - 写盘有 600ms 合并窗口：进度回调不写盘，只有「事件收尾」才写；
 /// - `NSApplication.willTerminateNotification` 里同步收尾 + 同步写盘，退出不丢最后一笔。
 @MainActor
@@ -918,7 +952,7 @@ final class PlaybackHistoryStore: NSObject, ObservableObject {
         needsFlush = false
         events = []
         if let key = loadedProfileKey {
-            PlaybackHistoryPersistence.removeFile(
+            PlaybackHistoryPersistence.removeFileSerial(
                 profileHash: PlaybackHistoryPersistence.profileHash(key)
             )
         }
@@ -939,9 +973,7 @@ final class PlaybackHistoryStore: NSObject, ObservableObject {
         needsFlush = false
         let snapshot = events
         let hash = PlaybackHistoryPersistence.profileHash(key)
-        Task.detached(priority: .utility) {
-            PlaybackHistoryPersistence.performWrite(snapshot, profileHash: hash)
-        }
+        PlaybackHistoryPersistence.writeAsync(snapshot, profileHash: hash)
     }
 
     // MARK: - 内部
@@ -959,9 +991,7 @@ final class PlaybackHistoryStore: NSObject, ObservableObject {
             needsFlush = false
             let snapshot = events
             let hash = PlaybackHistoryPersistence.profileHash(previous)
-            Task.detached(priority: .utility) {
-                PlaybackHistoryPersistence.performWrite(snapshot, profileHash: hash)
-            }
+            PlaybackHistoryPersistence.writeAsync(snapshot, profileHash: hash)
         }
 
         pending = nil
@@ -1008,13 +1038,17 @@ final class PlaybackHistoryStore: NSObject, ObservableObject {
         }
     }
 
-    /// 退出流程：同步收尾 + 同步写盘（`willTerminate` 不会等异步任务）
+    /// 退出流程：同步收尾 + 同步写盘（`willTerminate` 不会等异步任务）。
+    ///
+    /// 即使 `needsFlush == false` 也同步写一次最新快照：可能刚好有一次 debounce 触发的
+    /// 异步写还在队列里，进程退出后它就丢了。`writeSynchronously` 会排在它后面执行，
+    /// 既等它写完，也保证最后落盘的是最新状态。
     private func flushSynchronously() {
         debounceTask?.cancel()
         debounceTask = nil
-        guard needsFlush, let key = loadedProfileKey else { return }
+        guard let key = loadedProfileKey else { return }
         needsFlush = false
-        PlaybackHistoryPersistence.performWrite(
+        PlaybackHistoryPersistence.writeSynchronously(
             events,
             profileHash: PlaybackHistoryPersistence.profileHash(key)
         )

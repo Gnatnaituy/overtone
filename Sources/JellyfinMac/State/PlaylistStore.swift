@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 播放列表（本地存储，JSON 持久化到 Application Support；普通列表与 Jellyfin 服务器双向同步）
-struct Playlist: Codable, Identifiable, Equatable {
+struct Playlist: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
     /// 服务器播放列表 id（nil 表示尚未同步到服务器；智能列表恒为 nil）
     var serverId: String?
@@ -15,7 +15,7 @@ struct Playlist: Codable, Identifiable, Equatable {
     /// 所属后端（老数据为 nil，视为 Jellyfin；多后端时只与同后端同步）
     var backend: BackendKind?
 
-    struct SmartRule: Codable, Equatable {
+    struct SmartRule: Codable, Equatable, Sendable {
         var artistKeyword: String
     }
 }
@@ -48,6 +48,13 @@ final class PlaylistStore: ObservableObject {
     /// 后台写入状态：见 `save()` 的合并策略
     private var isWriting = false
     private var pendingWrite = false
+
+    /// 串行写盘队列：所有落盘排同一条队列，后提交的快照一定后写；
+    /// 退出时的同步兜底也排进来，不会被更早的异步快照覆盖。
+    private nonisolated static let writeQueue = DispatchQueue(
+        label: "com.overtone.playlist-store-write",
+        qos: .utility
+    )
 
     private init() { load() }
 
@@ -261,8 +268,18 @@ final class PlaylistStore: ObservableObject {
         }
     }
 
-    /// 实际落盘（nonisolated async：从主 actor 调用时会切到后台执行）
+    /// 实际落盘：提交到串行后台队列，等它完成后返回（主 actor 不参与编码/写盘）
     private nonisolated static func write(_ playlists: [Playlist], to url: URL) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            writeQueue.async {
+                writeSynchronously(playlists, to: url)
+                continuation.resume()
+            }
+        }
+    }
+
+    /// 编码 + 原子写（只能在 writeQueue 上调用）
+    private nonisolated static func writeSynchronously(_ playlists: [Playlist], to url: URL) {
         do {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
@@ -272,6 +289,14 @@ final class PlaylistStore: ObservableObject {
             try data.write(to: url, options: .atomic)
         } catch {
             print("[PlaylistStore] save failed: \(error)")
+        }
+    }
+
+    /// 退出前兜底：把**最新内存状态**同步写盘。
+    /// 先等排在 writeQueue 里的异步写入跑完，再写最新快照 —— 不会出现旧快照压掉新数据。
+    func flushSynchronously() {
+        Self.writeQueue.sync {
+            Self.writeSynchronously(allPlaylists, to: fileURL)
         }
     }
 

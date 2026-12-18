@@ -1517,8 +1517,10 @@ struct Eyebrow: View {
 /// 本地按键监听：
 /// - `⌘F` 聚焦搜索（任何场景，输入框内也生效）
 /// - `空格` 播放/暂停、`⌘→ / ⌘←` 下一曲/上一曲
-/// - `⌘1…⌘5` 切换一级页、`⌘,` 打开设置、`⌘[` 返回上一级、`⌫` 删除选中项
-/// - `⌘R` 刷新媒体库、`⌘↑ / ⌘↓` 播放列表详情内上移/下移选中曲目
+/// - `⌘1…⌘4` 切换一级页、`⌘,` 打开设置（系统菜单）、`⌘[` 返回上一级
+/// - `⌘R` 刷新媒体库
+/// - `Esc` 收起抽屉
+/// （只列出真正接好动作的快捷键：速查表与实现保持同一份清单）
 /// 焦点在文本输入框时除 `⌘F` / `⌘,` 外全部放行给输入框
 struct KeyboardShortcutHandler: NSViewRepresentable {
     struct Actions {
@@ -1528,13 +1530,9 @@ struct KeyboardShortcutHandler: NSViewRepresentable {
         var onFocusSearch: () -> Void = {}
         var onPrimaryPage: (Int) -> Void = { _ in }
         var onBack: () -> Void = {}
-        var onDelete: () -> Void = {}
         var onEscape: () -> Void = {}
         /// ⌘R：刷新媒体库
         var onRefresh: () -> Void = {}
-        /// ⌘↑ / ⌘↓：播放列表内上移 / 下移选中曲目
-        var onMoveUp: () -> Void = {}
-        var onMoveDown: () -> Void = {}
     }
 
     var actions: Actions
@@ -1564,7 +1562,12 @@ struct KeyboardShortcutHandler: NSViewRepresentable {
         }
 
         func handle(_ event: NSEvent) -> NSEvent? {
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            // 方向键的 modifierFlags 天然带 `.numericPad`（功能键还带 `.function`），
+            // 大写锁定会带 `.capsLock`。直接与 `.command` 做相等比较会让 ⌘→ / ⌘← 等
+            // 方向键快捷键永远命中不了（还会被 Caps Lock 关掉所有快捷键），先归一化。
+            let flags = event.modifierFlags
+                .intersection(.deviceIndependentFlagsMask)
+                .subtracting([.capsLock, .numericPad, .function, .help])
             let isTyping = isTextInputFocused
             let key = event.charactersIgnoringModifiers?.lowercased()
 
@@ -1589,23 +1592,18 @@ struct KeyboardShortcutHandler: NSViewRepresentable {
 
             guard flags == .command else { return event }
 
-            // ⌘1…⌘5：一级页
-            if let key, let number = Int(key), (1...5).contains(number) {
+            // ⌘1…⌘4：一级页
+            if let key, let number = Int(key), (1...4).contains(number) {
                 actions.onPrimaryPage(number)
                 return nil
             }
             // ⌘R：刷新媒体库
             if key == "r" { actions.onRefresh(); return nil }
-            // ⌘↑ / ⌘↓：播放列表内上移 / 下移
-            if event.keyCode == 126 { actions.onMoveUp(); return nil }
-            if event.keyCode == 125 { actions.onMoveDown(); return nil }
             // ⌘→ / ⌘←：下一曲 / 上一曲
             if event.keyCode == 124 { actions.onNext(); return nil }
             if event.keyCode == 123 { actions.onPrevious(); return nil }
             // ⌘[：返回上一级
             if key == "[" { actions.onBack(); return nil }
-            // ⌫：删除选中项
-            if event.keyCode == 51 { actions.onDelete(); return nil }
             return event
         }
 

@@ -261,10 +261,48 @@ final class JellyfinBackend: MusicBackend {
     }
 
     func playableSource(for item: MediaItem) async throws -> PlayableSource {
-        guard let client, session != nil else { throw MusicBackendError.notSignedIn }
-        var query: [URLQueryItem] = []
+        guard let client, let session else { throw MusicBackendError.notSignedIn }
         let preferences = playbackPreferences
-        if preferences.requiresTranscode {
+        let transcode = preferences.requiresTranscode
+        guard let url = try? streamURL(
+            client: client,
+            itemID: item.id,
+            token: session.token,
+            transcode: transcode,
+            preferences: preferences
+        ) else {
+            throw MusicBackendError.invalidServer("无法构造播放地址")
+        }
+        var source = PlayableSource(
+            url: url,
+            authorization: nil,
+            isHLS: false,
+            playMethod: transcode ? .transcode : .directPlay
+        )
+        if !transcode {
+            // 与飞牛一致：直连失败（Range 被拒 / 容器不支持 / 404）时播放器会改用这条
+            // 服务器转码源重试一次，再失败才报错停播。
+            source.transcodeFallback = try? streamURL(
+                client: client,
+                itemID: item.id,
+                token: session.token,
+                transcode: true,
+                preferences: preferences
+            )
+        }
+        return source
+    }
+
+    /// 拼 `/Audio/{id}/stream`（直连或服务器转码）的地址。
+    private func streamURL(
+        client: HTTPClient,
+        itemID: String,
+        token: String,
+        transcode: Bool,
+        preferences: PlaybackPreferences
+    ) throws -> URL {
+        var query: [URLQueryItem] = []
+        if transcode {
             // 交给服务器转码到目标码率（AVPlayer 能吃 mp3）
             query.append(URLQueryItem(name: "static", value: "false"))
             query.append(URLQueryItem(name: "audioCodec", value: "mp3"))
@@ -278,18 +316,12 @@ final class JellyfinBackend: MusicBackend {
         } else {
             query.append(URLQueryItem(name: "static", value: "true"))
         }
-        if let token = session?.token {
-            query.append(URLQueryItem(name: "api_key", value: token))
-        }
-        guard let url = try? client.url(path: "/Audio/\(item.id)/stream", query: query) else {
+        query.append(URLQueryItem(name: "api_key", value: token))
+        do {
+            return try client.url(path: "/Audio/\(itemID)/stream", query: query)
+        } catch {
             throw MusicBackendError.invalidServer("无法构造播放地址")
         }
-        return PlayableSource(
-            url: url,
-            authorization: nil,
-            isHLS: false,
-            playMethod: preferences.requiresTranscode ? .transcode : .directPlay
-        )
     }
 
     // MARK: - 写

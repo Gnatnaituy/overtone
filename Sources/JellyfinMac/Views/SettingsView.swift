@@ -148,13 +148,6 @@ struct SettingsView: View {
             SettingsRow(label: "关闭窗口时继续播放", detail: "关掉窗口不打断当前曲目") {
                 SettingsSwitch(isOn: $settings.continuePlayingOnClose, label: "关闭窗口时继续播放")
             }
-            SettingsRow(label: "语言", detail: "界面语言（重启后生效）") {
-                SettingsMenu(
-                    selection: settings.language.rawValue,
-                    options: AppSettings.Language.allCases.map(\.rawValue),
-                    accessibilityLabel: "界面语言"
-                ) { settings.language = AppSettings.Language(rawValue: $0) ?? .system }
-            }
         }
     }
 
@@ -303,7 +296,7 @@ struct SettingsView: View {
                 .accessibilityLabel("图片缓存上限")
                 .accessibilityValue("\(settings.imageCacheLimitGB) GB")
             }
-            SettingsRow(label: "清除缓存", detail: cacheCleared ? "已清除内存缓存" : "封面缩略图将重新下载") {
+            SettingsRow(label: "清除缓存", detail: cacheCleared ? "已清除缓存" : "封面缩略图将重新下载") {
                 Button {
                     confirmClearCache()
                 } label: {
@@ -356,6 +349,9 @@ struct SettingsView: View {
             isDestructive: true
         ) {
             ImageCache.shared.removeAll()
+            // 封面还会经 URLSession 的 URLCache 落到磁盘：只清内存缓存的话，
+            // 「清除缓存」= 清完后占用不变、封面仍从磁盘缓存读出来。
+            URLCache.shared.removeAllCachedResponses()
             cacheCleared = true
             ToastCenter.shared.show("图片缓存已清除", systemImage: "trash")
             Task { await refreshCacheUsage() }
@@ -679,9 +675,7 @@ struct SettingsView: View {
         Shortcut(title: "返回上一级 / 收起抽屉", keys: ["⌘[", "Esc"]),
         Shortcut(title: "切换一级页", keys: ["⌘1", "⌘4"], joiner: "…"),
         Shortcut(title: "打开设置", keys: ["⌘,"]),
-        Shortcut(title: "上移 / 下移选中曲目", keys: ["⌘↑", "⌘↓"]),
-        Shortcut(title: "刷新媒体库", keys: ["⌘R"]),
-        Shortcut(title: "删除选中项", keys: ["⌫"])
+        Shortcut(title: "刷新媒体库", keys: ["⌘R"])
     ]
 
     private static func crossfadeText(_ seconds: Double) -> String {

@@ -631,8 +631,8 @@ struct MainView: View {
                     if let page = ContentPage.primary(index) { selectPage(page) }
                 },
                 onBack: { if stack.count > 1 { pop() } },
-                onDelete: {},
-                onEscape: { if drawerOpen { drawerOpen = false } }
+                onEscape: { if drawerOpen { drawerOpen = false } },
+                onRefresh: { refreshLibraryFromShortcut() }
             )
         )
     }
@@ -666,6 +666,19 @@ struct MainView: View {
     private func pop() {
         guard stack.count > 1 else { return }
         stack.removeLast()
+    }
+
+    /// ⌘R：重新拉媒体库与服务器播放列表（与设置页「立即刷新」同一套状态）。
+    private func refreshLibraryFromShortcut() {
+        Task {
+            await appState.loadLibraries()
+            if let lib = appState.libraries.first {
+                MusicDataStore.shared.libraryID = lib.id
+            }
+            await MusicDataStore.shared.reload()
+            await PlaylistSyncService.shared.syncAll()
+            AppSettings.shared.lastLibraryRefresh = Date()
+        }
     }
 
     private func focusSearch() {

@@ -97,27 +97,36 @@ final class AppSettings: ObservableObject {
         var id: String { rawValue }
     }
 
-    enum Language: String, CaseIterable, Identifiable {
-        case system = "跟随系统"
-        case chinese = "简体中文"
-        case english = "English"
-
-        var id: String { rawValue }
-    }
-
     // MARK: 通用
 
     @Published var autoConnect: Bool { didSet { defaults.set(autoConnect, forKey: "settings.autoConnect") } }
     @Published var startPage: StartPage { didSet { defaults.set(startPage.rawValue, forKey: "settings.startPage") } }
     @Published var continuePlayingOnClose: Bool { didSet { defaults.set(continuePlayingOnClose, forKey: "settings.continueOnClose") } }
-    @Published var language: Language { didSet { defaults.set(language.rawValue, forKey: "settings.language") } }
 
     // MARK: 播放
 
-    @Published var quality: Quality { didSet { defaults.set(quality.rawValue, forKey: "settings.quality") } }
-    @Published var preferDirectPlay: Bool { didSet { defaults.set(preferDirectPlay, forKey: "settings.directPlay") } }
+    // 音质 / 直连优先 / 音量归一化不是「下次登录才生效」的设置：后端在 `playableSource`
+    // 里读的是登录时同步过去的一份 `PlaybackPreferences` 快照。只写 UserDefaults 不改
+    // 快照的话，设置页改完要重启才生效 —— 所以 didSet 里立刻再同步一次。
+    @Published var quality: Quality {
+        didSet {
+            defaults.set(quality.rawValue, forKey: "settings.quality")
+            AppState.shared.syncPlaybackPreferences()
+        }
+    }
+    @Published var preferDirectPlay: Bool {
+        didSet {
+            defaults.set(preferDirectPlay, forKey: "settings.directPlay")
+            AppState.shared.syncPlaybackPreferences()
+        }
+    }
     @Published var crossfadeSeconds: Double { didSet { defaults.set(crossfadeSeconds, forKey: "settings.crossfade") } }
-    @Published var volumeNormalization: Bool { didSet { defaults.set(volumeNormalization, forKey: "settings.normalization") } }
+    @Published var volumeNormalization: Bool {
+        didSet {
+            defaults.set(volumeNormalization, forKey: "settings.normalization")
+            AppState.shared.syncPlaybackPreferences()
+        }
+    }
     @Published var reportInterval: Double { didSet { defaults.set(reportInterval, forKey: "settings.reportInterval") } }
 
     /// 队列播完后自动续播相似歌曲（Jellyfin InstantMix；飞牛退化为服务端随机）。
@@ -201,7 +210,17 @@ final class AppSettings: ObservableObject {
 
     // MARK: 媒体库
 
-    @Published var imageCacheLimitGB: Int { didSet { defaults.set(imageCacheLimitGB, forKey: "settings.cacheLimit") } }
+    /// 图片（磁盘）缓存上限，单位 GB。
+    ///
+    /// 之前只存了个偏好值，没有任何代码读取它 —— 设置页上的「超出后自动淘汰」是空话。
+    /// 现在通过 `URLCache.shared.diskCapacity` 真正落到 URLSession 的磁盘缓存上
+    /// （封面走 `URLSession.shared`，默认就是 URLCache.shared）。
+    @Published var imageCacheLimitGB: Int {
+        didSet {
+            defaults.set(imageCacheLimitGB, forKey: "settings.cacheLimit")
+            Self.applyImageCacheLimit(imageCacheLimitGB)
+        }
+    }
     @Published var lastLibraryRefresh: Date? { didSet { defaults.set(lastLibraryRefresh, forKey: "settings.lastRefresh") } }
 
     private let defaults = UserDefaults.standard
@@ -210,7 +229,6 @@ final class AppSettings: ObservableObject {
         autoConnect = defaults.object(forKey: "settings.autoConnect") as? Bool ?? true
         startPage = StartPage(rawValue: defaults.string(forKey: "settings.startPage") ?? "") ?? .home
         continuePlayingOnClose = defaults.object(forKey: "settings.continueOnClose") as? Bool ?? true
-        language = Language(rawValue: defaults.string(forKey: "settings.language") ?? "") ?? .system
 
         quality = Quality(rawValue: defaults.string(forKey: "settings.quality") ?? "") ?? .original
         preferDirectPlay = defaults.object(forKey: "settings.directPlay") as? Bool ?? true
@@ -228,6 +246,7 @@ final class AppSettings: ObservableObject {
 
         imageCacheLimitGB = defaults.object(forKey: "settings.cacheLimit") as? Int ?? 2
         lastLibraryRefresh = defaults.object(forKey: "settings.lastRefresh") as? Date
+        Self.applyImageCacheLimit(imageCacheLimitGB)
 
         // init 不触发 didSet，这里显式把风格与强调色色阶同步给 Theme。
         //
@@ -249,6 +268,17 @@ final class AppSettings: ObservableObject {
 
     func clearImageCache() {
         ImageCache.shared.removeAll()
+    }
+
+    /// 把「缓存上限」同步到 URLCache（init 不触发 didSet，需显式调用一次）。
+    private static func applyImageCacheLimit(_ gigabytes: Int) {
+        let bytes = max(gigabytes, 1) * 1_073_741_824
+        guard URLCache.shared.diskCapacity != bytes else { return }
+        URLCache.shared.diskCapacity = bytes
+        // 调小上限时旧缓存不一定立刻被回收：已经超了就先清掉，别让设置形同虚设。
+        if URLCache.shared.currentDiskUsage > bytes {
+            URLCache.shared.removeAllCachedResponses()
+        }
     }
 }
 

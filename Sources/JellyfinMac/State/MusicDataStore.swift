@@ -53,6 +53,8 @@ final class MusicDataStore: ObservableObject {
     private var cachedAlbumsByName: [MediaItem] = []
     private var cachedAlbumsByArtist: [MediaItem] = []
     private var smartMatchCache: [String: [MediaItem]] = [:]
+    /// 加载代次：reload / 切后端 / 登出时 +1，在途加载的迟到结果一律丢弃
+    private var loadGeneration = 0
 
     /// 单次加载上限（防止上万首曲库把首屏拖垮；UI 会提示「已加载 N 首」）
     private let trackLimit = 5_000
@@ -152,7 +154,10 @@ final class MusicDataStore: ObservableObject {
 
     // MARK: - 收藏
 
-    /// 切换收藏：能力允许时先写服务端，成功后同步本地；不支持（如飞牛的专辑）则只写本地。
+    /// 切换收藏：能力允许时先写服务端；无论服务端是否支持，都把结果镜像进本地兜底表。
+    ///
+    /// 本地表以**内容身份**（跨后端）为键：在 Jellyfin 收藏的歌切到飞牛后仍显示已收藏，
+    /// 反之亦然 —— 这是 README「收藏跨后端共享」的落地方式。
     func toggleFavorite(_ item: MediaItem) async {
         let newValue = !item.userData.isFavorite
         let supported: Bool
@@ -169,13 +174,17 @@ final class MusicDataStore: ObservableObject {
                 // 服务端失败时不动本地状态，避免多端不一致
                 return
             }
-        } else {
-            LocalLibraryState.shared.setFavorite(
-                contentKey: item.contentKey,
-                profileKey: AppState.shared.profileKey,
-                favorite: newValue
-            )
         }
+        // 服务端不支持（如飞牛的专辑 / 艺人）时这是唯一来源；支持时它是跨后端镜像。
+        LocalLibraryState.shared.setFavorite(
+            contentKey: item.contentKey,
+            profileKey: AppState.shared.profileKey,
+            favorite: newValue
+        )
+        // 详情页按 id 从后端重新取条目时会用缓存的覆盖表：同步更新，避免刚点的收藏被旧缓存盖回去
+        var override = cachedLocalOverrides[item.contentKey] ?? MediaUserData.empty
+        override.isFavorite = newValue
+        cachedLocalOverrides[item.contentKey] = override
         setFavoriteLocally(id: item.id, isFavorite: newValue)
     }
 
@@ -229,6 +238,9 @@ final class MusicDataStore: ObservableObject {
 
     /// 切换后端后重置：库 ID 与全部缓存都要重新解析，否则会拿旧后端的 id 去新后端查
     func resetForBackendSwitch() async {
+        // 在途加载（旧后端）立刻作废：它的结果不能再写进新后端的状态
+        loadGeneration &+= 1
+        isLoading = false
         libraryID = nil
         cachedProfileKey = nil
         cachedLocalOverrides = [:]
@@ -243,6 +255,8 @@ final class MusicDataStore: ObservableObject {
 
     /// 登出：清空内存态（本地兜底数据按账号作用域保留在磁盘上，重新登录同一账号还能续播）
     func clearAll() {
+        loadGeneration &+= 1
+        isLoading = false
         libraryID = nil
         cachedProfileKey = nil
         cachedLocalOverrides = [:]
@@ -255,6 +269,10 @@ final class MusicDataStore: ObservableObject {
     }
 
     func reload() async {
+        // 作废在途加载并立即开一轮新的：以前 `load()` 的 `guard !isLoading` 会让
+        // 「加载中切后端 / 点刷新」变成静默 no-op，旧请求还继续往新后端状态里写。
+        loadGeneration &+= 1
+        isLoading = false
         if libraryID == nil { await resolveLibraryID() }
         tracks = []
         artists = []
@@ -267,17 +285,21 @@ final class MusicDataStore: ObservableObject {
         isLoading = true
         loadError = nil
         prepareLocalOverrides()
-        defer { isLoading = false }
+        let generation = loadGeneration
+        // 固定本轮使用的后端：切后端后旧加载即使还在跑，也只打旧后端、结果也会被代次丢弃
+        let activeBackend = backend
+        defer { if generation == loadGeneration { isLoading = false } }
         if libraryID == nil { await resolveLibraryID() }
         let library = libraryID
 
-        async let trackPage = loadAll(kind: .track, library: library, sort: .name, cap: trackLimit)
-        async let albumPage = loadAll(kind: .album, library: library, sort: .name, cap: albumLimit)
-        async let artistPage = loadAll(kind: .artist, library: library, sort: .name, cap: artistLimit)
+        async let trackPage = loadAll(activeBackend, kind: .track, library: library, sort: .name, cap: trackLimit)
+        async let albumPage = loadAll(activeBackend, kind: .album, library: library, sort: .name, cap: albumLimit)
+        async let artistPage = loadAll(activeBackend, kind: .artist, library: library, sort: .name, cap: artistLimit)
 
         let (loadedTracks, trackTruncated, trackFailure) = await trackPage
         let (loadedAlbums, _, albumFailure) = await albumPage
         let (loadedArtists, _, artistFailure) = await artistPage
+        guard generation == loadGeneration else { return }
         let pageFailure = trackFailure ?? albumFailure ?? artistFailure
 
         tracks = loadedTracks.map(applyLocalOverrides)
@@ -295,6 +317,7 @@ final class MusicDataStore: ObservableObject {
 
     /// 分页循环取全量（上限 cap）。返回是否被上限截断。
     private func loadAll(
+        _ backend: MusicBackend,
         kind: MediaKind,
         library: String?,
         sort: MediaSort,
@@ -303,8 +326,13 @@ final class MusicDataStore: ObservableObject {
         var all: [MediaItem] = []
         var offset = 0
         var failure: String?
+        // 飞牛按 page/size 翻页，且服务端可能静默 cap size（协议档 §7.2）。
+        // 这种情况下「实际返回条数」不等于「这一页覆盖的进度」：按返回条数递增 offset，
+        // 下一轮算出的 page 可能原地打转（反复拿第 1 页 → 重复条目填满上限）。
+        // 对服务端分页后端始终按请求的 limit 往前走，并忽略它合成的 total，直到空页为止。
+        let pageBased = backend.capabilities.serverPaging
         while all.count < cap {
-            let limit = min(pageSize, cap - all.count)
+            let limit = pageBased ? pageSize : min(pageSize, cap - all.count)
             do {
                 let page = try await backend.items(
                     in: library,
@@ -314,16 +342,26 @@ final class MusicDataStore: ObservableObject {
                     limit: limit
                 )
                 if page.items.isEmpty { break }
-                all.append(contentsOf: page.items)
-                offset += page.items.count
-                // 服务端已经到底（total 可信时按 total 判断，避免多余请求）
-                if page.total > 0 && offset >= page.total { break }
-                if !page.hasMore && page.total <= 0 { break }
+                if pageBased {
+                    // 去重：服务端若忽略 page 参数，至少不会把同一页复制 50 份
+                    let known = Set(all.map(\.id))
+                    let fresh = page.items.filter { !known.contains($0.id) }
+                    guard !fresh.isEmpty else { break }
+                    all.append(contentsOf: fresh)
+                    offset += limit
+                } else {
+                    all.append(contentsOf: page.items)
+                    offset += page.items.count
+                    // 服务端已经到底（total 可信时按 total 判断，避免多余请求）
+                    if page.total > 0 && offset >= page.total { break }
+                    if !page.hasMore && page.total <= 0 { break }
+                }
             } catch {
                 failure = error.localizedDescription
                 break
             }
         }
+        if all.count > cap { all = Array(all.prefix(cap)) }
         return (all, all.count >= cap, failure)
     }
 
@@ -341,14 +379,12 @@ final class MusicDataStore: ObservableObject {
         let capabilities = self.capabilities
         // 服务端既有播放统计又有进度上报（Jellyfin）时本地表没有增量，跳过
         needsLocalOverrides = !capabilities.playStats || !capabilities.playbackProgress
-        cachedLocalOverrides = needsLocalOverrides
-            ? LocalLibraryState.shared.overrides(profileKey: profileKey)
-            : [:]
+        // 但收藏镜像任何后端都要读（跨后端共享），所以总是取一次整表。
+        cachedLocalOverrides = LocalLibraryState.shared.overrides(profileKey: profileKey)
     }
 
     /// 把本地兜底数据合并进服务端条目（跨后端共享：按内容身份查表）
     private func applyLocalOverrides(_ item: MediaItem) -> MediaItem {
-        guard needsLocalOverrides else { return item }
         let profileKey = cachedProfileKey ?? "anonymous"
         // 曲目按时长 ±2 秒探测（两个服务端的时长可能差几百毫秒）；其它种类只有一个键
         var override: MediaUserData?
@@ -375,7 +411,13 @@ final class MusicDataStore: ObservableObject {
         }
         guard let override else { return item }
         var merged = item
-        merged.userData = LocalLibraryState.merge(server: item.userData, local: override)
+        if needsLocalOverrides {
+            merged.userData = LocalLibraryState.merge(server: item.userData, local: override)
+        } else {
+            // 服务端有播放统计 / 进度时这些字段以服务端为准；只把本地镜像的收藏并进来
+            // （并集：本机在另一个后端收藏过，这里也显示已收藏）。
+            merged.userData.isFavorite = item.userData.isFavorite || override.isFavorite
+        }
         return merged
     }
 
